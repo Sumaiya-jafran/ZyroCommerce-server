@@ -370,9 +370,9 @@ function accountRouter(registry: RouteRegistry, auth: AuthServices): Router {
       return {
         sessions: sessions.map((s) => ({
           id: s.familyId,
-          signedInAt: s.signedInAt,
-          lastUsedAt: s.lastUsedAt,
-          expiresAt: s.expiresAt,
+          signedInAt: s.signedInAt.toISOString(),
+          lastUsedAt: s.lastUsedAt.toISOString(),
+          expiresAt: s.expiresAt.toISOString(),
           userAgent: s.userAgent,
           current: s.familyId === caller.session.familyId,
         })),

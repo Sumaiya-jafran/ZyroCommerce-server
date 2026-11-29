@@ -35,9 +35,9 @@ export const SessionListSchema = z.object({
   sessions: z.array(
     z.object({
       id: z.uuid(),
-      signedInAt: z.date().transform((d) => d.toISOString()),
-      lastUsedAt: z.date().transform((d) => d.toISOString()),
-      expiresAt: z.date().transform((d) => d.toISOString()),
+      signedInAt: z.iso.datetime(),
+      lastUsedAt: z.iso.datetime(),
+      expiresAt: z.iso.datetime(),
       userAgent: z.string().nullable(),
       current: z.boolean(),
     }),
