@@ -1,0 +1,7 @@
+# docs/PRD.md must stay byte-for-byte with the source doc (decisions.md D-01, DEV-05)
+docs/
+dist/
+coverage/
+src/generated/
+openapi/openapi.json
+package-lock.json

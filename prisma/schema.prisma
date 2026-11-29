@@ -1,0 +1,13 @@
+// ZyroCommerce database schema.
+// Models arrive in Milestone 1 (see docs/decisions.md). Money is stored as Int in paisa.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
