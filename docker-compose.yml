@@ -69,6 +69,7 @@ services:
       context: ../ZyroCommerce-client
       args:
         NEXT_PUBLIC_API_URL: http://localhost:4000
+        NEXT_PUBLIC_SITE_URL: http://localhost:3000
     environment:
       API_INTERNAL_URL: http://api:4000
     ports:

@@ -1,0 +1,352 @@
+import { z } from 'zod';
+
+import { resolveUnitPrice } from '../../domain/pricing.js';
+import type { PrismaClient } from '../../lib/prisma.js';
+import { Prisma } from '../../generated/prisma/client.js';
+
+export const SORTS = ['relevance', 'popular', 'newest', 'price_asc', 'price_desc'] as const;
+export type ProductSort = (typeof SORTS)[number];
+
+export interface ProductQuery {
+  q?: string | undefined;
+  category?: string | undefined;
+  league?: string | undefined;
+  team?: string | undefined;
+  brand?: string | undefined;
+  sizes?: string[] | undefined;
+  minPrice?: number | undefined;
+  maxPrice?: number | undefined;
+  inStock?: boolean | undefined;
+  sort: ProductSort;
+  page: number;
+  pageSize: number;
+}
+
+/** Variants with this many or fewer units show "only a few left". */
+export const DEFAULT_LOW_STOCK_THRESHOLD = 3;
+
+export type StockStatus = 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK';
+
+export function stockStatus(stockQty: number, threshold: number | null): StockStatus {
+  if (stockQty <= 0) return 'OUT_OF_STOCK';
+  return stockQty <= (threshold ?? DEFAULT_LOW_STOCK_THRESHOLD) ? 'LOW_STOCK' : 'IN_STOCK';
+}
+
+/** Escapes LIKE wildcards so a search for "50%" matches the text "50%". */
+function likePattern(q: string): string {
+  return `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+}
+
+const productInclude = {
+  team: { select: { name: true, slug: true } },
+  league: { select: { name: true, slug: true } },
+  images: { orderBy: [{ isPrimary: 'desc' as const }, { sortOrder: 'asc' as const }] },
+  variants: { where: { isActive: true } },
+} satisfies Prisma.ProductInclude;
+
+type ProductWithCard = Prisma.ProductGetPayload<{ include: typeof productInclude }>;
+
+export interface ProductCard {
+  id: string;
+  slug: string;
+  name: string;
+  team: { name: string; slug: string } | null;
+  league: { name: string; slug: string } | null;
+  price: number;
+  originalPrice: number;
+  onSale: boolean;
+  inStock: boolean;
+  image: { url: string; altText: string; width: number; height: number } | null;
+}
+
+/** Lowest price among the variants shown, and whether any of them can be bought. */
+function toCard(product: ProductWithCard, sizes: readonly string[] | undefined): ProductCard {
+  const variants = product.variants.filter(
+    (v) => !sizes || sizes.length === 0 || sizes.includes(v.size),
+  );
+  let best: { unitPrice: number; originalUnitPrice: number } | null = null;
+  for (const variant of variants) {
+    const price = resolveUnitPrice({ ...variant, product });
+    if (best === null || price.unitPrice < best.unitPrice) best = price;
+  }
+  const fallback = resolveUnitPrice({
+    id: '',
+    sku: '',
+    size: '',
+    colour: '',
+    price: null,
+    isActive: true,
+    product,
+  });
+  const price = best ?? fallback;
+  const image = product.images[0];
+  return {
+    id: product.id,
+    slug: product.slug,
+    name: product.name,
+    team: product.team,
+    league: product.league,
+    price: price.unitPrice,
+    originalPrice: price.originalUnitPrice,
+    onSale: price.unitPrice < price.originalUnitPrice,
+    inStock: variants.some((v) => v.stockQty > 0),
+    image: image
+      ? { url: image.url, altText: image.altText, width: image.width, height: image.height }
+      : null,
+  };
+}
+
+export interface ProductPage {
+  items: ProductCard[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+/**
+ * Published products matching the filters. Filtering and sorting run in one SQL query on the
+ * price a shopper would actually pay (variant override, else sale, else original price; D-04).
+ * In-stock products come first in every sort, so sold-out items never crowd the first page.
+ */
+export async function listProducts(
+  prisma: PrismaClient,
+  query: ProductQuery,
+): Promise<ProductPage> {
+  const q = query.q?.trim();
+  const sizeFilter =
+    query.sizes && query.sizes.length > 0
+      ? Prisma.sql`AND v."size" IN (${Prisma.join(query.sizes)})`
+      : Prisma.empty;
+
+  const where: Prisma.Sql[] = [Prisma.sql`p."status" = 'PUBLISHED'`];
+  if (query.category) {
+    where.push(Prisma.sql`(c."slug" = ${query.category} OR pc."slug" = ${query.category})`);
+  }
+  if (query.league) where.push(Prisma.sql`l."slug" = ${query.league}`);
+  if (query.team) where.push(Prisma.sql`t."slug" = ${query.team}`);
+  if (query.brand) where.push(Prisma.sql`b."slug" = ${query.brand}`);
+  if (query.minPrice !== undefined) where.push(Prisma.sql`vp.min_price >= ${query.minPrice}`);
+  if (query.maxPrice !== undefined) where.push(Prisma.sql`vp.min_price <= ${query.maxPrice}`);
+  if (query.inStock) where.push(Prisma.sql`vp.in_stock`);
+  if (q) {
+    const pattern = likePattern(q);
+    where.push(Prisma.sql`(
+      p."name" ILIKE ${pattern} OR t."name" ILIKE ${pattern} OR l."name" ILIKE ${pattern}
+      OR word_similarity(${q}, p."name") > 0.4 OR word_similarity(${q}, t."name") > 0.4)`);
+  }
+
+  const sort = query.sort === 'relevance' && !q ? 'popular' : query.sort;
+  const order = {
+    relevance: Prisma.sql`GREATEST(word_similarity(${q ?? ''}, p."name"), word_similarity(${q ?? ''}, COALESCE(t."name", ''))) DESC, p."popularityScore" DESC`,
+    popular: Prisma.sql`p."popularityScore" DESC, p."publishedAt" DESC NULLS LAST`,
+    newest: Prisma.sql`p."publishedAt" DESC NULLS LAST`,
+    price_asc: Prisma.sql`vp.min_price ASC`,
+    price_desc: Prisma.sql`vp.min_price DESC`,
+  }[sort];
+
+  const rows = await prisma.$queryRaw<{ id: string; total: bigint }[]>`
+    WITH vp AS (
+      SELECT v."productId",
+             MIN(COALESCE(v."price", LEAST(p."originalPrice", COALESCE(p."salePrice", p."originalPrice")))) AS min_price,
+             BOOL_OR(v."stockQty" > 0) AS in_stock
+      FROM "ProductVariant" v
+      JOIN "Product" p ON p."id" = v."productId"
+      WHERE v."isActive" ${sizeFilter}
+      GROUP BY v."productId"
+    )
+    SELECT p."id", COUNT(*) OVER () AS total
+    FROM "Product" p
+    JOIN vp ON vp."productId" = p."id"
+    JOIN "Category" c ON c."id" = p."categoryId"
+    LEFT JOIN "Category" pc ON pc."id" = c."parentId"
+    LEFT JOIN "Team" t ON t."id" = p."teamId"
+    LEFT JOIN "League" l ON l."id" = p."leagueId"
+    LEFT JOIN "Brand" b ON b."id" = p."brandId"
+    WHERE ${Prisma.join(where, ' AND ')}
+    ORDER BY vp.in_stock DESC, ${order}, p."id"
+    LIMIT ${query.pageSize} OFFSET ${(query.page - 1) * query.pageSize}`;
+
+  const ids = rows.map((r) => r.id);
+  const total = rows[0] ? Number(rows[0].total) : await countWhenPageEmpty(prisma, query);
+  const products = await prisma.product.findMany({
+    where: { id: { in: ids } },
+    include: productInclude,
+  });
+  const byId = new Map(products.map((p) => [p.id, p]));
+  const items = ids.flatMap((id) => {
+    const product = byId.get(id);
+    return product ? [toCard(product, query.sizes)] : [];
+  });
+  return { items, total, page: query.page, pageSize: query.pageSize };
+}
+
+/** A page past the end returns no rows (and so no window count); count from page 1 instead. */
+async function countWhenPageEmpty(prisma: PrismaClient, query: ProductQuery): Promise<number> {
+  if (query.page === 1) return 0;
+  const first = await listProducts(prisma, { ...query, page: 1, pageSize: 1 });
+  return first.total;
+}
+
+export interface ProductDetail {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  seoTitle: string | null;
+  seoDescription: string | null;
+  updatedAt: Date;
+  category: { name: string; slug: string };
+  team: { name: string; slug: string } | null;
+  league: { name: string; slug: string } | null;
+  brand: { name: string; slug: string } | null;
+  images: { url: string; altText: string; width: number; height: number }[];
+  variants: {
+    id: string;
+    sku: string;
+    size: string;
+    colour: string;
+    price: number;
+    originalPrice: number;
+    stockStatus: StockStatus;
+  }[];
+  sizeChart: { name: string; unit: string; rows: SizeChartRow[] } | null;
+  price: number;
+  originalPrice: number;
+  inStock: boolean;
+}
+
+/** Size chart rows are JSON in the database; anything malformed is not shown. */
+export const SizeChartRows = z
+  .array(z.record(z.string(), z.union([z.string(), z.number()])))
+  .max(20);
+export type SizeChartRow = z.infer<typeof SizeChartRows>[number];
+
+const SIZE_ORDER = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'];
+const sizeRank = (size: string) => {
+  const index = SIZE_ORDER.indexOf(size.toUpperCase());
+  return index === -1 ? SIZE_ORDER.length : index;
+};
+
+export async function getProductBySlug(
+  prisma: PrismaClient,
+  slug: string,
+): Promise<ProductDetail | null> {
+  const product = await prisma.product.findFirst({
+    where: { slug, status: 'PUBLISHED' },
+    include: {
+      ...productInclude,
+      category: { select: { name: true, slug: true } },
+      brand: { select: { name: true, slug: true } },
+      sizeChart: { select: { name: true, unit: true, rows: true } },
+    },
+  });
+  if (!product) return null;
+  const card = toCard(product, undefined);
+  const variants = product.variants
+    .map((v) => {
+      const price = resolveUnitPrice({ ...v, product });
+      return {
+        id: v.id,
+        sku: v.sku,
+        size: v.size,
+        colour: v.colour,
+        price: price.unitPrice,
+        originalPrice: price.originalUnitPrice,
+        stockStatus: stockStatus(v.stockQty, v.lowStockThreshold),
+      };
+    })
+    .sort(
+      (a, b) =>
+        a.colour.localeCompare(b.colour) ||
+        sizeRank(a.size) - sizeRank(b.size) ||
+        a.size.localeCompare(b.size),
+    );
+  return {
+    id: product.id,
+    slug: product.slug,
+    name: product.name,
+    description: product.description,
+    seoTitle: product.seoTitle,
+    seoDescription: product.seoDescription,
+    updatedAt: product.updatedAt,
+    category: product.category,
+    team: product.team,
+    league: product.league,
+    brand: product.brand,
+    images: product.images.map((i) => ({
+      url: i.url,
+      altText: i.altText,
+      width: i.width,
+      height: i.height,
+    })),
+    variants,
+    sizeChart: sizeChartOf(product.sizeChart),
+    price: card.price,
+    originalPrice: card.originalPrice,
+    inStock: card.inStock,
+  };
+}
+
+export async function getFilters(prisma: PrismaClient) {
+  const published = { status: 'PUBLISHED' as const };
+  const [categories, leagues, teams, brands, sizes] = await Promise.all([
+    prisma.category.findMany({
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      select: {
+        name: true,
+        slug: true,
+        parentId: true,
+        id: true,
+        _count: { select: { products: { where: published } } },
+      },
+    }),
+    prisma.league.findMany({
+      where: { products: { some: published } },
+      orderBy: { name: 'asc' },
+      select: { name: true, slug: true },
+    }),
+    prisma.team.findMany({
+      where: { products: { some: published } },
+      orderBy: { name: 'asc' },
+      select: { name: true, slug: true, league: { select: { slug: true } } },
+    }),
+    prisma.brand.findMany({
+      where: { products: { some: published } },
+      orderBy: { name: 'asc' },
+      select: { name: true, slug: true },
+    }),
+    prisma.productVariant.findMany({
+      where: { isActive: true, product: published },
+      distinct: ['size'],
+      select: { size: true },
+    }),
+  ]);
+  const parentSlug = new Map(categories.map((c) => [c.id, c.slug]));
+  return {
+    categories: categories.map((c) => ({
+      name: c.name,
+      slug: c.slug,
+      parentSlug: c.parentId ? (parentSlug.get(c.parentId) ?? null) : null,
+      productCount: c._count.products,
+    })),
+    leagues,
+    teams: teams.map((t) => ({ name: t.name, slug: t.slug, leagueSlug: t.league?.slug ?? null })),
+    brands,
+    sizes: sizes.map((s) => s.size).sort((a, b) => sizeRank(a) - sizeRank(b) || a.localeCompare(b)),
+  };
+}
+
+export async function listSitemapProducts(prisma: PrismaClient) {
+  return prisma.product.findMany({
+    where: { status: 'PUBLISHED' },
+    select: { slug: true, updatedAt: true },
+    orderBy: { updatedAt: 'desc' },
+    take: 50_000,
+  });
+}
+
+function sizeChartOf(chart: { name: string; unit: string; rows: unknown } | null) {
+  if (!chart) return null;
+  const rows = SizeChartRows.safeParse(chart.rows);
+  return rows.success ? { name: chart.name, unit: chart.unit, rows: rows.data } : null;
+}

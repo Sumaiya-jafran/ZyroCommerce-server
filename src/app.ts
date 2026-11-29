@@ -6,12 +6,16 @@ import helmet from 'helmet';
 import type { Env } from './config/env.js';
 import { RouteRegistry } from './http/route.js';
 import type { Logger } from './lib/logger.js';
+import type { PrismaClient } from './lib/prisma.js';
 import { createErrorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { createRequestLogger, REQUEST_ID_HEADER } from './middleware/request-logger.js';
 import { CSRF_HEADER } from './modules/auth/csrf.js';
 import { mountAuthRoutes } from './modules/auth/routes.js';
 import type { AuthServices } from './modules/auth/services.js';
+import { catalogRouter } from './modules/catalog/routes.js';
 import { healthRouter, type HealthDeps } from './modules/health/routes.js';
+import { locationsRouter } from './modules/locations/routes.js';
+import { settingsRouters } from './modules/settings/routes.js';
 
 export interface AppDeps {
   env: Pick<Env, 'CORS_ORIGINS' | 'TRUST_PROXY_HOPS' | 'JSON_BODY_LIMIT'>;
@@ -19,6 +23,8 @@ export interface AppDeps {
   health: HealthDeps;
   /** Sign-in, sessions and the permission gate. Without it only public routes can be defined. */
   auth?: AuthServices;
+  /** Database for the catalogue, locations and settings routes. Admin routes also need `auth`. */
+  prisma?: PrismaClient;
   /** Mounts extra routers before the 404 handler. Used by tests; production passes nothing. */
   extraRoutes?: (app: Express, registry: RouteRegistry) => void;
 }
@@ -57,6 +63,13 @@ export function createApp(deps: AppDeps): App {
 
   app.use(healthRouter(registry, '/', deps.health));
   if (deps.auth) mountAuthRoutes(app, registry, deps.auth);
+  if (deps.prisma) {
+    app.use('/catalog', catalogRouter(registry, deps.prisma));
+    app.use('/locations', locationsRouter(registry, deps.prisma));
+    const settings = settingsRouters(registry, deps.prisma);
+    app.use('/shop', settings.shop);
+    if (deps.auth) app.use('/admin/settings', settings.admin);
+  }
   deps.extraRoutes?.(app, registry);
 
   app.use(notFoundHandler);

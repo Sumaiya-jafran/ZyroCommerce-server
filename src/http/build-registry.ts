@@ -12,8 +12,9 @@ import type { RouteRegistry } from './route.js';
  */
 export function buildRegistry(): RouteRegistry {
   const logger = createLogger({ level: 'silent' });
+  const prisma = createPrisma('postgresql://openapi:openapi@localhost:5432/unused');
   const auth = createAuthServices({
-    prisma: createPrisma('postgresql://openapi:openapi@localhost:5432/unused'),
+    prisma,
     mailer: new MemoryMailer(),
     limiter: new RateLimiter(new MemoryRateLimitStore(), logger),
     logger,
@@ -30,6 +31,7 @@ export function buildRegistry(): RouteRegistry {
     logger,
     health: { version: '0.0.0', checkDatabase: () => Promise.resolve(true) },
     auth,
+    prisma,
   });
   return registry;
 }

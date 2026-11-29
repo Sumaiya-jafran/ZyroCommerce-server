@@ -104,6 +104,7 @@ export function buildAuthApp(
     logger: capture.logger,
     health: { version: 'test', checkDatabase: () => Promise.resolve(true) },
     auth,
+    prisma,
     ...(options.extraRoutes ? { extraRoutes: options.extraRoutes } : {}),
   });
   return { app, registry, mailer, clock, google, lines: capture.lines };

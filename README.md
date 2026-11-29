@@ -51,26 +51,28 @@ The API container applies committed migrations (`prisma migrate deploy`) before 
 cp .env.example .env          # then adjust values
 docker compose up -d postgres redis mailpit
 npm install                   # also generates the Prisma client
+npm run db:seed               # locations and starting delivery fees (add -- --demo for demo products)
 npm run dev                   # http://localhost:4000, reloads on change
 ```
 
 ## Scripts
 
-| Script                            | What it does                                                                    |
-| --------------------------------- | ------------------------------------------------------------------------------- |
-| `npm run dev`                     | Start the API with reload, reading `.env` if present                            |
-| `npm run build` / `npm start`     | Compile to `dist/` and run it                                                   |
-| `npm run lint`                    | ESLint (type-aware, strict), zero warnings allowed                              |
-| `npm run format` / `format:check` | Prettier                                                                        |
-| `npm run typecheck`               | `tsc --noEmit`                                                                  |
-| `npm test`                        | All tests: unit, HTTP, and database integration (needs PostgreSQL, see Testing) |
-| `npm run test:unit`               | Tests that need no database                                                     |
-| `npm run test:db`                 | Database integration tests only                                                 |
-| `npm run check`                   | Lint, typecheck and tests together                                              |
-| `npm run openapi:generate`        | Regenerate `openapi/openapi.json` from the route schemas                        |
-| `npm run prisma:migrate`          | Create and apply a migration in development                                     |
-| `npm run prisma:deploy`           | Apply committed migrations (CI, staging, production)                            |
-| `npm run admin:create`            | Create the first admin account (see Sign-in and sessions)                       |
+| Script                            | What it does                                                                             |
+| --------------------------------- | ---------------------------------------------------------------------------------------- |
+| `npm run dev`                     | Start the API with reload, reading `.env` if present                                     |
+| `npm run build` / `npm start`     | Compile to `dist/` and run it                                                            |
+| `npm run lint`                    | ESLint (type-aware, strict), zero warnings allowed                                       |
+| `npm run format` / `format:check` | Prettier                                                                                 |
+| `npm run typecheck`               | `tsc --noEmit`                                                                           |
+| `npm test`                        | All tests: unit, HTTP, and database integration (needs PostgreSQL, see Testing)          |
+| `npm run test:unit`               | Tests that need no database                                                              |
+| `npm run test:db`                 | Database integration tests only                                                          |
+| `npm run check`                   | Lint, typecheck and tests together                                                       |
+| `npm run openapi:generate`        | Regenerate `openapi/openapi.json` from the route schemas                                 |
+| `npm run prisma:migrate`          | Create and apply a migration in development                                              |
+| `npm run prisma:deploy`           | Apply committed migrations (CI, staging, production)                                     |
+| `npm run admin:create`            | Create the first admin account (see Sign-in and sessions)                                |
+| `npm run db:seed`                 | Load Bangladesh locations and starting delivery fees (`-- --demo` adds a demo catalogue) |
 
 ## Environment variables
 
@@ -135,6 +137,16 @@ Locally, sign-in and reset emails land in Mailpit at http://localhost:8025.
 3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Without them the Google button sends shoppers back to the login page with a message.
 
 Only the `openid email profile` scopes are requested. Check the consent screen and quotas before launch (PRD integrations table).
+
+## Seed data, locations and delivery fees
+
+```bash
+npm run db:seed            # divisions, districts, upazilas and city corporations; starting delivery fees
+npm run db:seed -- --demo  # also a demo catalogue of 12 invented jerseys (refused when NODE_ENV=production)
+```
+
+- **Locations:** 8 divisions, 64 districts, 495 upazilas and 12 city corporations, with Bangla names, from the Bangladesh Bureau of Statistics via [nuhil/bangladesh-geocode](https://github.com/nuhil/bangladesh-geocode) (MIT). Source and licence: `prisma/seed-data/README.md`. Served at `GET /locations`. Seeding upserts by id and is safe to rerun.
+- **Delivery fees:** the seed creates 80 Taka for Dhaka district and 130 Taka for all other districts, only when no fees exist yet, so it never overwrites the owner's values. Sources: `docs/decisions.md` D-06. Owners change them in Admin > Settings > Delivery fees (`PUT /admin/settings/delivery`, needs `SETTINGS_MANAGE`, audited). Shoppers see them through `GET /shop/info`.
 
 ## Domain rules and where they live
 

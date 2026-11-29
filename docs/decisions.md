@@ -49,11 +49,11 @@ This log sits next to `docs/PRD.md`. The repo copy of `docs/PRD.md` is the sourc
 | Q-21 | Who can record refunds? The matrix has no row for it. | NFR Authorisation | Assumed (default): `REFUNDS_MANAGE`, admin only by default |
 | Q-22 | Product price or variant price? | Data model | Decided (D-04) |
 | Q-23 | Carts, sessions, timers and jobs in Postgres instead of Redis? | Technical stack | Decided (D-05) |
-| Q-24 | Delivery fee rules and amounts | FR-16 | Open for amounts; rule shape assumed (A-15) |
+| Q-24 | Delivery fee rules and amounts | FR-16 | Decided: 80 Taka Dhaka district, 130 Taka elsewhere, editable in admin (D-06) |
 | Q-25 | Minimum and maximum order quantities | PRD silent | Assumed (default) (A-16) |
 | Q-26 | Return window | FR-20 | Assumed (default): 7 days after delivery, a setting; policy text needed from the client |
 | Q-27 | Production image storage | NFR Uploads | Assumed (default): S3-compatible bucket behind an interface; local disk in dev |
-| Q-28 | Source for the division, district and upazila list | FR-06 | Open: dataset and licence to be named before seeding |
+| Q-28 | Source for the division, district and upazila list | FR-06 | Decided: BBS data via nuhil/bangladesh-geocode (D-07) |
 | Q-29 | Is `docker compose up` in the server repo the one command? | Build brief | Assumed (default): yes |
 | Q-30 | Is email required for guest checkout? | FR-06, Guest checkout | Assumed (default): optional (A-14) |
 | Q-31 | Risk score rules and queue threshold | FR-15, Risks | Assumed (default) (A-17) |
@@ -106,6 +106,12 @@ These hold until Sumaiya confirms or changes them. Each one is recorded here so 
 | A-37 | 2026-11-29 | Staff passwords are 12 to 128 characters (argon2id, m=19 MiB, t=2, p=1). A reset signs the account out everywhere; a change signs out its other sessions. Staff sign-ins, resets and password changes are written to the audit log as staff activity history. The first admin is created with `npm run admin:create`. | Assumed |
 | A-38 | 2026-11-29 | Sign-in and reset emails are sent in the background with no retry in M2. The request still answers 202 if sending fails, and the failure is logged without the address. Retries move to the Postgres job queue when it lands. | Assumed |
 | A-39 | 2026-11-29 | Storefront pages that need sign-in (account, admin) load the session in the browser, not during server rendering, because the API's cookies belong to the API host. | Assumed |
+| A-40 | 2026-11-29 | City corporations (12) are stored as upazila rows flagged `isCityCorporation`, with ids 10001 to 10012, so a city address picks "Dhaka North City Corporation" (or similar) where a rural one picks an upazila. Division, district and upazila rows also keep the Bangla name (`bnName`). | Assumed |
+| A-41 | 2026-11-29 | The demo catalogue (`npm run db:seed -- --demo`, refused in production) uses invented teams ("Green Delta XI", "Northern Stars" and others), the invented brand "Zyro Sport" and drawn SVG jerseys, so no real club names, crests or kits are used. | Assumed |
+| A-42 | 2026-11-29 | Shop listings show in-stock products before sold-out ones for every sort order. Shoppers see "In stock", "Only a few left" (3 or fewer) or "Sold out", never a stock count. | Assumed |
+| A-43 | 2026-11-29 | Search matches product, team, league and brand names: a plain substring match plus a trigram similarity match (pg_trgm, threshold 0.4) so small typos still find results. Bangla search is not included (Q-33). | Assumed |
+| A-44 | 2026-11-29 | The storefront needs `NEXT_PUBLIC_SITE_URL` (its public https origin) for canonical links, the sitemap and product structured data. Catalogue pages are cached for about a minute, so admin price or stock changes can take up to a minute to appear on the storefront; checkout (M4) always re-reads prices and stock. | Assumed |
+| A-45 | 2026-11-29 | When a product page is opened for a slug that does not exist, the page shows "Page not found" and tells search engines not to index it, but the HTTP status is 200 rather than 404, because the page streams. This is how Next.js handles streamed pages; revisit in M9 if search console reports soft 404s. | Assumed |
 
 ## Decisions
 
@@ -116,3 +122,5 @@ These hold until Sumaiya confirms or changes them. Each one is recorded here so 
 | D-03 | 2026-11-29 | COD stock is reserved when the order is created (answers Q-01). The policy is stored as a setting so it can be switched to "at confirmation" later. | Sumaiya Ahmed |
 | D-04 | 2026-11-29 | A variant price, when set, overrides the product's original and sale price for that variant (answers Q-22). | Sumaiya Ahmed |
 | D-05 | 2026-11-29 | Carts, sessions, reservation expiry and the job queue live in PostgreSQL; Redis (Upstash) is used only for rate limits and short-lived caches (answers Q-23 and Q-15). | Sumaiya Ahmed |
+| D-06 | 2026-11-29 | Delivery fees start at 80 Taka for Dhaka district and 130 Taka for every other district, with no free-delivery threshold (answers Q-24; Sumaiya asked for Bangladesh rates and for the recommended option). Source: eCourier's published pricing page (https://ecourier.com.bd/pricing-information, read 2026-11-29) lists 80 Taka for inside-Dhaka standard delivery and 130 Taka for outside-Dhaka metro delivery. Pathao (a 2023 help page said 70 and 120 Taka) and Paperfly (page not reachable) could not be verified, so they were not used. Courier rates change and depend on the merchant's contract, so these are starting values only: the shop owner edits them, adds district or minimum-order rules and sets a free-delivery amount in Admin > Settings > Delivery fees, and each change is audited. | Sumaiya Ahmed (asked for the recommendation) |
+| D-07 | 2026-11-29 | Bangladesh locations come from nuhil/bangladesh-geocode (commit c4b950b5, MIT licence): 8 divisions, 64 districts, 495 upazilas and 12 city corporations with Bangla names (answers Q-28). That dataset takes its names from the Bangladesh Bureau of Statistics via UN OCHA's Humanitarian Data Exchange (CC BY-IGO); attribution and licence are in `prisma/seed-data/` on the server. | Sumaiya Ahmed (asked for the recommendation) |

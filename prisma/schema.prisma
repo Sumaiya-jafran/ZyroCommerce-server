@@ -178,12 +178,14 @@ model BlockListEntry {
 model Division {
   id        Int        @id
   name      String     @unique
+  bnName    String?
   districts District[]
 }
 
 model District {
   id         Int            @id
   name       String         @unique
+  bnName     String?
   divisionId Int
   division   Division       @relation(fields: [divisionId], references: [id])
   upazilas   Upazila[]
@@ -191,10 +193,13 @@ model District {
 }
 
 model Upazila {
-  id         Int      @id
-  name       String
-  districtId Int
-  district   District @relation(fields: [districtId], references: [id])
+  id                Int      @id
+  name              String
+  bnName            String?
+  /// City corporations (Dhaka North, Chattogram, ...) are listed alongside upazilas.
+  isCityCorporation Boolean  @default(false)
+  districtId        Int
+  district          District @relation(fields: [districtId], references: [id])
 
   @@unique([districtId, name])
 }

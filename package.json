@@ -25,7 +25,8 @@
     "postinstall": "prisma generate",
     "test:unit": "vitest run --project unit",
     "test:db": "vitest run --project db",
-    "admin:create": "tsx --env-file-if-exists=.env scripts/create-admin.ts"
+    "admin:create": "tsx --env-file-if-exists=.env scripts/create-admin.ts",
+    "db:seed": "tsx --env-file-if-exists=.env scripts/seed.ts"
   },
   "dependencies": {
     "@node-rs/argon2": "2.2.2",

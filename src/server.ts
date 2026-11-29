@@ -24,6 +24,7 @@ function main(): void {
     logger,
     health: { version: VERSION, checkDatabase: () => isDatabaseUp(prisma) },
     auth,
+    prisma,
   });
 
   const server = app.listen(env.PORT, () => {

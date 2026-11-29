@@ -5,3 +5,6 @@ coverage/
 src/generated/
 openapi/openapi.json
 package-lock.json
+
+# Vendored dataset, kept byte-for-byte as generated (see prisma/seed-data/README.md)
+prisma/seed-data/bd-locations.json
