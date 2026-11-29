@@ -81,6 +81,8 @@ export const AdminOrderSchema = z.object({
       qty: z.number().int(),
       unitPrice: z.number().int(),
       originalUnitPrice: z.number().int(),
+      discount: z.number().int(),
+      offerTitle: z.string().nullable(),
       lineTotal: z.number().int(),
     }),
   ),

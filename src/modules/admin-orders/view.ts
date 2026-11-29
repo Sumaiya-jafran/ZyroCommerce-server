@@ -168,6 +168,8 @@ function toAdminOrder(
       qty: i.qty,
       unitPrice: i.unitPrice,
       originalUnitPrice: i.originalUnitPrice,
+      discount: i.discount,
+      offerTitle: i.offerTitle,
       lineTotal: i.lineTotal,
     })),
     subtotal: order.subtotal,

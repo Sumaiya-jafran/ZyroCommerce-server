@@ -538,3 +538,46 @@ export async function removeOfferBanner(
   if (row.bannerUrl) await storage.remove(row.bannerUrl).catch(() => undefined);
   return offer;
 }
+
+/** Products to add to an offer: search by name or SKU, published and draft (never archived). */
+export async function searchOfferProducts(prisma: PrismaClient, q: string) {
+  const term = q.trim();
+  const rows = await prisma.product.findMany({
+    where: {
+      status: { not: 'ARCHIVED' },
+      ...(term
+        ? {
+            OR: [
+              { name: { contains: term, mode: 'insensitive' as const } },
+              { variants: { some: { sku: { contains: term, mode: 'insensitive' as const } } } },
+            ],
+          }
+        : {}),
+    },
+    orderBy: [{ status: 'desc' }, { updatedAt: 'desc' }],
+    take: 20,
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      status: true,
+      originalPrice: true,
+      salePrice: true,
+      images: {
+        orderBy: [{ isPrimary: 'desc' as const }, { sortOrder: 'asc' as const }],
+        take: 1,
+        select: { url: true, altText: true },
+      },
+    },
+  });
+  return {
+    items: rows.map((p) => ({
+      id: p.id,
+      name: p.name,
+      slug: p.slug,
+      status: p.status,
+      price: p.salePrice ?? p.originalPrice,
+      image: p.images[0] ?? null,
+    })),
+  };
+}

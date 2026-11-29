@@ -333,3 +333,15 @@ describe('offers at the till', () => {
     });
   });
 });
+
+describe('offer product search', () => {
+  it('finds products by name for staff who manage offers, without the products permission', async () => {
+    const t = buildAuthApp();
+    const jersey = await createJersey();
+    const b = await staffWith(t, ['OFFERS_MANAGE']);
+    const res = await b.get('/admin/offers/products?q=test%20jersey').expect(200);
+    expect((res.body as { items: { id: string }[] }).items.map((p) => p.id)).toEqual([
+      jersey.productId,
+    ]);
+  });
+});

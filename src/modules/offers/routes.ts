@@ -20,6 +20,7 @@ import {
   MAX_OFFER_PRODUCTS,
   removeOfferBanner,
   setOfferBanner,
+  searchOfferProducts,
   setOfferStatus,
   updateOffer,
 } from './admin.js';
@@ -226,6 +227,22 @@ export function adminOffersRouter(
     },
     async ({ body }, { req, auth: staff }) =>
       createOffer(prisma, body, staff.actor, auth.now(), rid(req)),
+  );
+
+  defineRoute(
+    router,
+    registry,
+    mount,
+    {
+      method: 'get',
+      path: '/products',
+      access: manage,
+      summary: 'Products to add to an offer: search by name or SKU (archived ones are left out).',
+      tags,
+      query: z.object({ q: z.string().trim().max(100).default('') }).strict(),
+      response: z.object({ items: AdminOfferSchema.shape.products }),
+    },
+    async ({ query }) => searchOfferProducts(prisma, query.q),
   );
 
   defineRoute(
