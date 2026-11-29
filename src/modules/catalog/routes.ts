@@ -39,6 +39,10 @@ export const ProductCardSchema = z.object({
   onSale: z.boolean(),
   inStock: z.boolean(),
   image: Image.nullable(),
+  hoverImage: Image.nullable(),
+  sizes: z.array(
+    z.object({ size: z.string(), variantId: z.uuid().nullable(), stock: StockStatus }),
+  ),
 });
 
 const ProductListQuery = z
@@ -199,9 +203,15 @@ export function catalogRouter(registry: RouteRegistry, prisma: PrismaClient): Ro
             productCount: z.number().int(),
           }),
         ),
-        leagues: z.array(Named),
+        leagues: z.array(Named.extend({ productCount: z.number().int() })),
         teams: z.array(
-          z.object({ name: z.string(), slug: z.string(), leagueSlug: z.string().nullable() }),
+          z.object({
+            name: z.string(),
+            slug: z.string(),
+            leagueSlug: z.string().nullable(),
+            leagueName: z.string().nullable(),
+            productCount: z.number().int(),
+          }),
         ),
         brands: z.array(Named),
         sizes: z.array(z.string()),

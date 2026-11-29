@@ -89,6 +89,30 @@ describe('seeded reference data', () => {
 });
 
 describe('product listing', () => {
+  it('gives cards their sizes with stock status and quick-add ids, never quantities', async () => {
+    const page = await list('q=riverside+rovers+home&sort=relevance');
+    const card = page.items[0] as unknown as {
+      sizes: { size: string; variantId: string | null; stock: string }[];
+      hoverImage: unknown;
+    };
+    expect(card.sizes.length).toBeGreaterThan(1);
+    const m = card.sizes.find((s) => s.size === 'M');
+    const variant = await prisma.productVariant.findFirstOrThrow({ where: { sku: 'DEMO-001-M' } });
+    expect(m).toMatchObject({ variantId: variant.id });
+    expect(['IN_STOCK', 'LOW_STOCK', 'OUT_OF_STOCK']).toContain(m?.stock);
+    expect(JSON.stringify(card)).not.toContain('stockQty');
+    expect(card).toHaveProperty('hoverImage');
+  });
+
+  it('counts published jerseys per league and team for the homepage', async () => {
+    const body = (await request(app()).get('/catalog/filters').expect(200)).body as {
+      leagues: { slug: string; productCount: number }[];
+      teams: { slug: string; productCount: number; leagueName: string | null }[];
+    };
+    expect(body.leagues.find((l) => l.slug === 'continental-cup')?.productCount).toBe(3);
+    expect(body.teams.every((t) => t.productCount > 0)).toBe(true);
+  });
+
   it('lists published products, in-stock first, popular by default', async () => {
     const page = await list('pageSize=48');
     expect(page.total).toBe(12);

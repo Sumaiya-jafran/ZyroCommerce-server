@@ -17326,11 +17326,17 @@
                           },
                           "slug": {
                             "type": "string"
+                          },
+                          "productCount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
                           }
                         },
                         "required": [
                           "name",
-                          "slug"
+                          "slug",
+                          "productCount"
                         ],
                         "additionalProperties": false
                       }
@@ -17351,12 +17357,25 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "leagueName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "productCount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
                           }
                         },
                         "required": [
                           "name",
                           "slug",
-                          "leagueSlug"
+                          "leagueSlug",
+                          "leagueName",
+                          "productCount"
                         ],
                         "additionalProperties": false
                       }
@@ -17541,6 +17560,78 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "hoverImage": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "url": {
+                                    "type": "string"
+                                  },
+                                  "altText": {
+                                    "type": "string"
+                                  },
+                                  "width": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "height": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "url",
+                                  "altText",
+                                  "width",
+                                  "height"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "sizes": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "size": {
+                                  "type": "string"
+                                },
+                                "variantId": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "stock": {
+                                  "type": "string",
+                                  "enum": [
+                                    "IN_STOCK",
+                                    "LOW_STOCK",
+                                    "OUT_OF_STOCK"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "size",
+                                "variantId",
+                                "stock"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
@@ -17553,7 +17644,9 @@
                           "originalPrice",
                           "onSale",
                           "inStock",
-                          "image"
+                          "image",
+                          "hoverImage",
+                          "sizes"
                         ],
                         "additionalProperties": false
                       }
@@ -18173,6 +18266,78 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "hoverImage": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "url": {
+                                    "type": "string"
+                                  },
+                                  "altText": {
+                                    "type": "string"
+                                  },
+                                  "width": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "height": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "url",
+                                  "altText",
+                                  "width",
+                                  "height"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "sizes": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "size": {
+                                  "type": "string"
+                                },
+                                "variantId": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "stock": {
+                                  "type": "string",
+                                  "enum": [
+                                    "IN_STOCK",
+                                    "LOW_STOCK",
+                                    "OUT_OF_STOCK"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "size",
+                                "variantId",
+                                "stock"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
@@ -18185,7 +18350,9 @@
                           "originalPrice",
                           "onSale",
                           "inStock",
-                          "image"
+                          "image",
+                          "hoverImage",
+                          "sizes"
                         ],
                         "additionalProperties": false
                       }

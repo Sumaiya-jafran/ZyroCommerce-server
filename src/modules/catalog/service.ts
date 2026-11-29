@@ -57,6 +57,29 @@ export interface ProductCard {
   onSale: boolean;
   inStock: boolean;
   image: { url: string; altText: string; width: number; height: number } | null;
+  /** The second photo (usually the back), for a hover swap on cards. */
+  hoverImage: { url: string; altText: string; width: number; height: number } | null;
+  /**
+   * Every size with its stock status, in size order. variantId is set when the size has exactly
+   * one colour, so a card can add it to the cart straight away; otherwise the shopper picks on
+   * the product page. Exact quantities are never shown.
+   */
+  sizes: { size: string; variantId: string | null; stock: StockStatus }[];
+}
+
+function cardSizes(variants: ProductWithCard['variants']): ProductCard['sizes'] {
+  const bySize = new Map<string, ProductWithCard['variants']>();
+  for (const v of variants) bySize.set(v.size, [...(bySize.get(v.size) ?? []), v]);
+  return [...bySize]
+    .sort(([a], [b]) => sizeRank(a) - sizeRank(b) || a.localeCompare(b))
+    .map(([size, list]) => {
+      const best = list.reduce((a, b) => (b.stockQty > a.stockQty ? b : a));
+      return {
+        size,
+        variantId: list.length === 1 ? best.id : null,
+        stock: stockStatus(best.stockQty, best.lowStockThreshold),
+      };
+    });
 }
 
 /** Lowest price among the variants shown, and whether any of them can be bought. */
@@ -79,7 +102,9 @@ function toCard(product: ProductWithCard, sizes: readonly string[] | undefined):
     product,
   });
   const price = best ?? fallback;
-  const image = product.images[0];
+  const [image, second] = product.images;
+  const photo = (i: typeof image) =>
+    i ? { url: i.url, altText: i.altText, width: i.width, height: i.height } : null;
   return {
     id: product.id,
     slug: product.slug,
@@ -90,9 +115,9 @@ function toCard(product: ProductWithCard, sizes: readonly string[] | undefined):
     originalPrice: price.originalUnitPrice,
     onSale: price.unitPrice < price.originalUnitPrice,
     inStock: variants.some((v) => v.stockQty > 0),
-    image: image
-      ? { url: image.url, altText: image.altText, width: image.width, height: image.height }
-      : null,
+    image: photo(image),
+    hoverImage: photo(second),
+    sizes: cardSizes(variants),
   };
 }
 
@@ -303,12 +328,17 @@ export async function getFilters(prisma: PrismaClient) {
     prisma.league.findMany({
       where: { products: { some: published } },
       orderBy: { name: 'asc' },
-      select: { name: true, slug: true },
+      select: { name: true, slug: true, _count: { select: { products: { where: published } } } },
     }),
     prisma.team.findMany({
       where: { products: { some: published } },
       orderBy: { name: 'asc' },
-      select: { name: true, slug: true, league: { select: { slug: true } } },
+      select: {
+        name: true,
+        slug: true,
+        league: { select: { slug: true, name: true } },
+        _count: { select: { products: { where: published } } },
+      },
     }),
     prisma.brand.findMany({
       where: { products: { some: published } },
@@ -329,8 +359,14 @@ export async function getFilters(prisma: PrismaClient) {
       parentSlug: c.parentId ? (parentSlug.get(c.parentId) ?? null) : null,
       productCount: c._count.products,
     })),
-    leagues,
-    teams: teams.map((t) => ({ name: t.name, slug: t.slug, leagueSlug: t.league?.slug ?? null })),
+    leagues: leagues.map((l) => ({ name: l.name, slug: l.slug, productCount: l._count.products })),
+    teams: teams.map((t) => ({
+      name: t.name,
+      slug: t.slug,
+      leagueSlug: t.league?.slug ?? null,
+      leagueName: t.league?.name ?? null,
+      productCount: t._count.products,
+    })),
     brands,
     sizes: sizes.map((s) => s.size).sort((a, b) => sizeRank(a) - sizeRank(b) || a.localeCompare(b)),
   };
