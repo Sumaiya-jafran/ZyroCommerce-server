@@ -5,6 +5,7 @@ import { z } from 'zod';
 
 import { createApp } from '../../src/app.js';
 import { defineRoute } from '../../src/http/route.js';
+import { access } from '../../src/modules/auth/gate.js';
 import type { ErrorBody } from '../../src/middleware/error-handler.js';
 import { Errors } from '../../src/lib/errors.js';
 import { captureLogger } from '../helpers/log-capture.js';
@@ -93,6 +94,8 @@ describe('error handling', () => {
           '/test',
           {
             method: 'post',
+            access: access.public,
+            csrf: false,
             path: '/echo',
             summary: 'test',
             tags: ['test'],
@@ -105,7 +108,14 @@ describe('error handling', () => {
           router,
           registry,
           '/test',
-          { method: 'get', path: '/boom', summary: 'test', tags: ['test'], response: z.object({}) },
+          {
+            method: 'get',
+            access: access.public,
+            path: '/boom',
+            summary: 'test',
+            tags: ['test'],
+            response: z.object({}),
+          },
           () => {
             throw new Error('database password is hunter2 for 01712345678');
           },
@@ -116,6 +126,7 @@ describe('error handling', () => {
           '/test',
           {
             method: 'get',
+            access: access.public,
             path: '/missing',
             summary: 'test',
             tags: ['test'],

@@ -48,6 +48,12 @@ services:
       DATABASE_URL: postgresql://zyro:zyro_local_only@postgres:5432/zyrocommerce
       REDIS_URL: redis://redis:6379
       CORS_ORIGINS: http://localhost:3000
+      # Local only. Production needs its own random value (openssl rand -base64 48).
+      AUTH_SECRET: local-development-secret-not-for-production-use
+      WEB_ORIGIN: http://localhost:3000
+      API_PUBLIC_URL: http://localhost:4000
+      MAIL_DRIVER: smtp
+      SMTP_URL: smtp://mailpit:1025
     ports:
       - '4000:4000'
     depends_on:
@@ -55,6 +61,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      mailpit:
+        condition: service_started
 
   web:
     build:

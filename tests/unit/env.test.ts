@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import { loadEnv } from '../../src/config/env.js';
 
-const base = { DATABASE_URL: 'postgresql://user:pass@localhost:5432/zyro' };
+const base = {
+  DATABASE_URL: 'postgresql://user:pass@localhost:5432/zyro',
+  AUTH_SECRET: 'test-secret-that-is-at-least-32-characters-long',
+};
 
 describe('loadEnv', () => {
   it('applies safe defaults', () => {
@@ -41,5 +44,39 @@ describe('loadEnv', () => {
       expect(String(error)).not.toContain('SuperSecret');
       expect(String(error)).toMatch(/PORT/);
     }
+  });
+
+  it('requires AUTH_SECRET of at least 32 characters', () => {
+    expect(() => loadEnv({ DATABASE_URL: base.DATABASE_URL })).toThrow(/AUTH_SECRET/);
+    expect(() => loadEnv({ ...base, AUTH_SECRET: 'short' })).toThrow(/AUTH_SECRET/);
+  });
+
+  it('requires both Google values or neither', () => {
+    expect(() => loadEnv({ ...base, GOOGLE_CLIENT_ID: 'id' })).toThrow(/GOOGLE_CLIENT_SECRET/);
+    const env = loadEnv({ ...base, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret' });
+    expect(env.GOOGLE_CLIENT_ID).toBe('id');
+  });
+
+  it('requires a Resend key for the resend driver', () => {
+    expect(() => loadEnv({ ...base, MAIL_DRIVER: 'resend' })).toThrow(/RESEND_API_KEY/);
+  });
+
+  it('refuses unsafe auth settings in production', () => {
+    const production = {
+      ...base,
+      NODE_ENV: 'production',
+      CORS_ORIGINS: 'https://shop.test',
+      WEB_ORIGIN: 'https://shop.test',
+      API_PUBLIC_URL: 'https://api.shop.test',
+    };
+    expect(loadEnv(production).NODE_ENV).toBe('production');
+    expect(() =>
+      loadEnv({
+        ...production,
+        AUTH_SECRET: 'change-me-to-64-random-characters-before-production',
+      }),
+    ).toThrow(/AUTH_SECRET/);
+    expect(() => loadEnv({ ...production, MAIL_DRIVER: 'memory' })).toThrow(/MAIL_DRIVER/);
+    expect(() => loadEnv({ ...production, WEB_ORIGIN: 'http://shop.test' })).toThrow(/WEB_ORIGIN/);
   });
 });

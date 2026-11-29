@@ -15,8 +15,22 @@ const EnvSchema = z
     PORT: z.coerce.number().int().min(1).max(65_535).default(4000),
     LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-    /** Rate limits and short-lived caches only (decisions.md D-05). Optional until Milestone 2. */
+    /** Rate limits and short-lived caches only (decisions.md D-05). Without it, limits are per process. */
     REDIS_URL: z.url({ protocol: /^rediss?$/ }).optional(),
+    /** Signs access tokens and the Google sign-in state cookie. At least 32 characters of randomness. */
+    AUTH_SECRET: z.string().min(32),
+    /** The storefront's public origin. Login and reset links in emails point here. */
+    WEB_ORIGIN: z.url({ protocol: /^https?$/ }).default('http://localhost:3000'),
+    /** This API's public base URL. The Google redirect URI is built from it. */
+    API_PUBLIC_URL: z.url({ protocol: /^https?$/ }).default('http://localhost:4000'),
+    /** Google sign-in for customers. Leave both empty to switch it off. */
+    GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+    GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+    /** smtp (Mailpit locally), resend (production), or memory (tests only). */
+    MAIL_DRIVER: z.enum(['smtp', 'resend', 'memory']).default('smtp'),
+    MAIL_FROM: z.string().min(3).default('ZyroCommerce <no-reply@zyrocommerce.local>'),
+    SMTP_URL: z.url({ protocol: /^smtps?$/ }).default('smtp://localhost:1025'),
+    RESEND_API_KEY: z.string().min(1).optional(),
     /** Origins allowed to call the API with credentials, comma-separated. */
     CORS_ORIGINS: csv.default(['http://localhost:3000']),
     /** Number of reverse-proxy hops to trust for client IPs (Express "trust proxy"). */
@@ -27,7 +41,40 @@ const EnvSchema = z
       .default('100kb'),
   })
   .superRefine((env, ctx) => {
+    if ((env.GOOGLE_CLIENT_ID === undefined) !== (env.GOOGLE_CLIENT_SECRET === undefined)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['GOOGLE_CLIENT_SECRET'],
+        message: 'set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither',
+      });
+    }
+    if (env.MAIL_DRIVER === 'resend' && env.RESEND_API_KEY === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['RESEND_API_KEY'],
+        message: 'required when MAIL_DRIVER is resend',
+      });
+    }
     if (env.NODE_ENV !== 'production') return;
+    if (env.AUTH_SECRET.startsWith('change-me')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['AUTH_SECRET'],
+        message: 'replace the example value in production',
+      });
+    }
+    if (env.MAIL_DRIVER === 'memory') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['MAIL_DRIVER'],
+        message: 'memory is for tests only',
+      });
+    }
+    for (const key of ['WEB_ORIGIN', 'API_PUBLIC_URL'] as const) {
+      if (!env[key].startsWith('https://')) {
+        ctx.addIssue({ code: 'custom', path: [key], message: 'must use https in production' });
+      }
+    }
     for (const origin of env.CORS_ORIGINS) {
       if (!origin.startsWith('https://')) {
         ctx.addIssue({

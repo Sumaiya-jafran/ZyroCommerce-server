@@ -13,6 +13,17 @@ export class AppError extends Error {
   }
 }
 
+/** A 429 that tells the caller when to try again (Retry-After header). */
+export class RateLimitError extends AppError {
+  readonly retryAfterSeconds: number;
+
+  constructor(retryAfterSeconds: number, message = 'Too many attempts. Please try again later.') {
+    super(429, 'RATE_LIMITED', message, { retryAfterSeconds });
+    this.name = 'RateLimitError';
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
 export const Errors = {
   badRequest: (message = 'Bad request', details?: unknown) =>
     new AppError(400, 'BAD_REQUEST', message, details),

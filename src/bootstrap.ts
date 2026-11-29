@@ -1,0 +1,84 @@
+import { createClient, type RedisClientType } from 'redis';
+
+import type { Env } from './config/env.js';
+import type { Logger } from './lib/logger.js';
+import type { PrismaClient } from './lib/prisma.js';
+import { MemoryRateLimitStore, RateLimiter, RedisRateLimitStore } from './lib/rate-limit.js';
+import { GoogleOAuthClient } from './modules/auth/google.js';
+import { createAuthServices, type AuthServices } from './modules/auth/services.js';
+import { MemoryMailer, ResendMailer, SmtpMailer, type Mailer } from './modules/mail/mailer.js';
+
+export function createMailer(env: Env): Mailer {
+  switch (env.MAIL_DRIVER) {
+    case 'resend':
+      // env validation guarantees the key is set for this driver.
+      return new ResendMailer(env.RESEND_API_KEY ?? '', env.MAIL_FROM);
+    case 'smtp':
+      return new SmtpMailer(env.SMTP_URL, env.MAIL_FROM);
+    case 'memory':
+      return new MemoryMailer();
+  }
+}
+
+export interface RateLimitSetup {
+  limiter: RateLimiter;
+  close: () => Promise<void>;
+}
+
+/** Redis when REDIS_URL is set; otherwise counters live in this process (fine for one instance). */
+export function createRateLimiter(env: Env, logger: Logger): RateLimitSetup {
+  if (env.REDIS_URL === undefined) {
+    if (env.NODE_ENV === 'production') {
+      logger.warn('REDIS_URL is not set: rate limits are per process and reset on restart');
+    }
+    return {
+      limiter: new RateLimiter(new MemoryRateLimitStore(), logger),
+      close: () => Promise.resolve(),
+    };
+  }
+  const client: RedisClientType = createClient({
+    url: env.REDIS_URL,
+    socket: {
+      connectTimeout: 5_000,
+      reconnectStrategy: (retries) => Math.min(retries * 500, 5_000),
+    },
+  });
+  client.on('error', (error: unknown) => {
+    logger.warn({ err: error }, 'Redis connection error');
+  });
+  client.connect().catch((error: unknown) => {
+    logger.warn(
+      { err: error },
+      'Redis is unreachable; rate limits will allow requests until it is back',
+    );
+  });
+  return {
+    limiter: new RateLimiter(new RedisRateLimitStore(client), logger),
+    close: async () => {
+      if (client.isOpen) await client.quit();
+    },
+  };
+}
+
+export function createAuth(
+  env: Env,
+  deps: { prisma: PrismaClient; logger: Logger; mailer: Mailer; limiter: RateLimiter },
+): AuthServices {
+  const google =
+    env.GOOGLE_CLIENT_ID !== undefined && env.GOOGLE_CLIENT_SECRET !== undefined
+      ? new GoogleOAuthClient({
+          clientId: env.GOOGLE_CLIENT_ID,
+          clientSecret: env.GOOGLE_CLIENT_SECRET,
+        })
+      : null;
+  return createAuthServices({
+    ...deps,
+    google,
+    config: {
+      secret: env.AUTH_SECRET,
+      webOrigin: env.WEB_ORIGIN.replace(/\/+$/, ''),
+      apiPublicUrl: env.API_PUBLIC_URL.replace(/\/+$/, ''),
+      secureCookies: env.NODE_ENV === 'production',
+    },
+  });
+}

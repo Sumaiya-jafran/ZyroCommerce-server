@@ -1,7 +1,7 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { ZodError } from 'zod';
 
-import { AppError, Errors } from '../lib/errors.js';
+import { AppError, Errors, RateLimitError } from '../lib/errors.js';
 import type { Logger } from '../lib/logger.js';
 
 export interface ErrorBody {
@@ -77,6 +77,9 @@ export function createErrorHandler(logger: Logger): ErrorRequestHandler {
       error: { code: appError.code, message: appError.message, requestId },
     };
     if (appError.details !== undefined) body.error.details = appError.details;
+    if (appError instanceof RateLimitError) {
+      res.setHeader('Retry-After', String(appError.retryAfterSeconds));
+    }
     res.status(appError.status).json(body);
   };
 }

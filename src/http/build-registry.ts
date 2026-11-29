@@ -1,13 +1,35 @@
 import { createApp } from '../app.js';
 import { createLogger } from '../lib/logger.js';
+import { createPrisma } from '../lib/prisma.js';
+import { MemoryRateLimitStore, RateLimiter } from '../lib/rate-limit.js';
+import { createAuthServices } from '../modules/auth/services.js';
+import { MemoryMailer } from '../modules/mail/mailer.js';
 import type { RouteRegistry } from './route.js';
 
-/** Builds the app with inert dependencies, only to read its route registry (OpenAPI generation). */
+/**
+ * Builds the app with inert dependencies, only to read its route registry (OpenAPI generation).
+ * The Prisma client is never queried, so it does not connect.
+ */
 export function buildRegistry(): RouteRegistry {
+  const logger = createLogger({ level: 'silent' });
+  const auth = createAuthServices({
+    prisma: createPrisma('postgresql://openapi:openapi@localhost:5432/unused'),
+    mailer: new MemoryMailer(),
+    limiter: new RateLimiter(new MemoryRateLimitStore(), logger),
+    logger,
+    google: null,
+    config: {
+      secret: 'openapi-generation-only-secret-0000000000',
+      webOrigin: 'http://localhost:3000',
+      apiPublicUrl: 'http://localhost:4000',
+      secureCookies: false,
+    },
+  });
   const { registry } = createApp({
     env: { CORS_ORIGINS: [], TRUST_PROXY_HOPS: 0, JSON_BODY_LIMIT: '100kb' },
-    logger: createLogger({ level: 'silent' }),
+    logger,
     health: { version: '0.0.0', checkDatabase: () => Promise.resolve(true) },
+    auth,
   });
   return registry;
 }

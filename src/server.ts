@@ -1,4 +1,5 @@
 import { createApp } from './app.js';
+import { createAuth, createMailer, createRateLimiter } from './bootstrap.js';
 import { loadEnv } from './config/env.js';
 import { createLogger } from './lib/logger.js';
 import { createPrisma, isDatabaseUp } from './lib/prisma.js';
@@ -10,11 +11,19 @@ function main(): void {
   const env = loadEnv();
   const logger = createLogger({ level: env.LOG_LEVEL });
   const prisma = createPrisma(env.DATABASE_URL);
+  const rateLimits = createRateLimiter(env, logger);
+  const auth = createAuth(env, {
+    prisma,
+    logger,
+    mailer: createMailer(env),
+    limiter: rateLimits.limiter,
+  });
 
   const { app } = createApp({
     env,
     logger,
     health: { version: VERSION, checkDatabase: () => isDatabaseUp(prisma) },
+    auth,
   });
 
   const server = app.listen(env.PORT, () => {
@@ -32,8 +41,7 @@ function main(): void {
     }, SHUTDOWN_TIMEOUT_MS);
     force.unref();
     server.close(() => {
-      prisma
-        .$disconnect()
+      Promise.all([prisma.$disconnect(), rateLimits.close()])
         .catch((error: unknown) => {
           logger.error({ err: error }, 'Error while disconnecting from the database');
         })

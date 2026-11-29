@@ -70,21 +70,30 @@ npm run dev                   # http://localhost:4000, reloads on change
 | `npm run openapi:generate`        | Regenerate `openapi/openapi.json` from the route schemas                        |
 | `npm run prisma:migrate`          | Create and apply a migration in development                                     |
 | `npm run prisma:deploy`           | Apply committed migrations (CI, staging, production)                            |
+| `npm run admin:create`            | Create the first admin account (see Sign-in and sessions)                       |
 
 ## Environment variables
 
 All variables are validated at start-up by [`src/config/env.ts`](src/config/env.ts); the process exits with the names of the invalid variables (never their values). See [`.env.example`](.env.example) for the full list with comments.
 
-| Variable           | Required      | Default                 | Purpose                                                            |
-| ------------------ | ------------- | ----------------------- | ------------------------------------------------------------------ |
-| `DATABASE_URL`     | Yes           |                         | PostgreSQL connection string                                       |
-| `REDIS_URL`        | No (until M2) |                         | Redis for rate limits and caches                                   |
-| `NODE_ENV`         | No            | `development`           | `development`, `test` or `production`                              |
-| `PORT`             | No            | `4000`                  | HTTP port                                                          |
-| `LOG_LEVEL`        | No            | `info`                  | pino level                                                         |
-| `CORS_ORIGINS`     | No            | `http://localhost:3000` | Allowed browser origins, comma-separated; https only in production |
-| `TRUST_PROXY_HOPS` | No            | `0`                     | Reverse-proxy hops to trust for client IPs                         |
-| `JSON_BODY_LIMIT`  | No            | `100kb`                 | Largest accepted JSON body                                         |
+| Variable                                    | Required      | Default                                      | Purpose                                                            |
+| ------------------------------------------- | ------------- | -------------------------------------------- | ------------------------------------------------------------------ |
+| `DATABASE_URL`                              | Yes           |                                              | PostgreSQL connection string                                       |
+| `REDIS_URL`                                 | No            |                                              | Redis for rate limits; without it limits are per process           |
+| `AUTH_SECRET`                               | Yes           |                                              | Signs access tokens and the Google state cookie; 32+ characters    |
+| `WEB_ORIGIN`                                | No            | `http://localhost:3000`                      | Storefront origin used in email links and redirects                |
+| `API_PUBLIC_URL`                            | No            | `http://localhost:4000`                      | Public API URL; the Google redirect URI is built from it           |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | No            |                                              | Google sign-in for customers; both or neither                      |
+| `MAIL_DRIVER`                               | No            | `smtp`                                       | `smtp` (Mailpit locally) or `resend`                               |
+| `MAIL_FROM`                                 | No            | `ZyroCommerce <no-reply@zyrocommerce.local>` | Sender address                                                     |
+| `SMTP_URL`                                  | No            | `smtp://localhost:1025`                      | SMTP server for the `smtp` driver                                  |
+| `RESEND_API_KEY`                            | With `resend` |                                              | Resend API key                                                     |
+| `NODE_ENV`                                  | No            | `development`                                | `development`, `test` or `production`                              |
+| `PORT`                                      | No            | `4000`                                       | HTTP port                                                          |
+| `LOG_LEVEL`                                 | No            | `info`                                       | pino level                                                         |
+| `CORS_ORIGINS`                              | No            | `http://localhost:3000`                      | Allowed browser origins, comma-separated; https only in production |
+| `TRUST_PROXY_HOPS`                          | No            | `0`                                          | Reverse-proxy hops to trust for client IPs                         |
+| `JSON_BODY_LIMIT`                           | No            | `100kb`                                      | Largest accepted JSON body                                         |
 
 Secrets live only in the environment. Commit `.env.example`, never `.env`.
 
@@ -96,6 +105,36 @@ Secrets live only in the environment. Commit `.env.example`, never `.env`.
 - **db**: integration tests against a real PostgreSQL database, including concurrent checkouts racing for the last item (`npm run test:db`).
 
 The db tests apply migrations to `TEST_DATABASE_URL` and **empty that database between tests**. To protect real data they refuse to run unless the database name ends in `_test`. `docker compose up -d postgres` creates `zyrocommerce_test` on first start; the default URL matches it.
+
+## Sign-in and sessions
+
+| Who             | How                                                  | Session                                              |
+| --------------- | ---------------------------------------------------- | ---------------------------------------------------- |
+| Customers       | Google, or a single-use email link valid 15 minutes  | 15-minute access token; idle 30 days; max 90 days    |
+| Admin and staff | Email and password (argon2id); reset link 30 minutes | 5-minute access token; idle 30 minutes; max 12 hours |
+
+- Sessions are rows in the `Session` table. Each refresh rotates the refresh token; replaying an old one (more than 20 seconds after it was rotated) signs out that whole sign-in. Customers can list and revoke their devices under `/account/sessions`.
+- Tokens travel in httpOnly, SameSite=Strict cookies (`__Host-`/`__Secure-` names in production). Customer and admin cookies are separate, so one never opens the other's routes.
+- Every POST, PUT, PATCH and DELETE needs the `x-csrf-token` header from `GET /auth/csrf`, and a browser `Origin` from `CORS_ORIGINS`.
+- When a call returns `401 ACCESS_TOKEN_EXPIRED`, the client calls `POST /auth/refresh` (or `/admin/auth/refresh`) and retries once. `409 REFRESH_CONFLICT` means another tab refreshed first: retry.
+- Every route declares `access` in `defineRoute`: `public`, `optionalCustomer`, `customer`, or `staff(...permissions)`. The gate checks the session row, the account and the permissions on every request, so revoking a session or a permission takes effect at once. A test fails if any state-changing route skips CSRF or any `/admin` route skips the staff check.
+- Five wrong passwords for one staff account in 15 minutes lock password sign-in for that account until the window ends. Sign-in, link and reset requests are rate-limited per IP and per address (`src/modules/auth/policy.ts`).
+
+Create the first admin once per environment. The password is read from the environment, not the command line:
+
+```bash
+ADMIN_EMAIL=owner@example.com ADMIN_NAME="Shop Owner" ADMIN_PASSWORD='a long passphrase' npm run admin:create
+```
+
+Locally, sign-in and reset emails land in Mailpit at http://localhost:8025.
+
+### Google sign-in setup
+
+1. In Google Cloud Console, create an OAuth client of type "Web application".
+2. Add `<API_PUBLIC_URL>/auth/google/callback` as an authorised redirect URI (locally `http://localhost:4000/auth/google/callback`).
+3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Without them the Google button sends shoppers back to the login page with a message.
+
+Only the `openid email profile` scopes are requested. Check the consent screen and quotas before launch (PRD integrations table).
 
 ## Domain rules and where they live
 

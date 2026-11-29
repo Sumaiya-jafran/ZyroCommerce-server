@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 
 import { defineRoute, type RouteRegistry } from '../../http/route.js';
+import { access } from '../auth/gate.js';
 
 export interface HealthDeps {
   version: string;
@@ -31,6 +32,7 @@ export function healthRouter(registry: RouteRegistry, mountPath: string, deps: H
     mountPath,
     {
       method: 'get',
+      access: access.public,
       path: '/health',
       summary: 'Liveness check. Does not touch the database.',
       tags: ['system'],
@@ -49,6 +51,7 @@ export function healthRouter(registry: RouteRegistry, mountPath: string, deps: H
     mountPath,
     {
       method: 'get',
+      access: access.public,
       path: '/ready',
       summary: 'Readiness check. Returns 503 when a dependency is down.',
       tags: ['system'],

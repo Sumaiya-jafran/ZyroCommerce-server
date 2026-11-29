@@ -61,14 +61,22 @@ export function buildOpenApiDocument(registry: RouteRegistry, version: string): 
 
   for (const route of routes) {
     const path = toOpenApiPath(route.path);
+    const isRedirect = route.successStatus >= 300 && route.successStatus < 400;
     const operation: JsonObject = {
       summary: route.summary,
       tags: route.tags,
+      // Who may call the route: public, optionalCustomer, customer, or staff with permissions.
+      'x-access':
+        route.access.kind === 'staff'
+          ? { kind: 'staff', permissions: route.access.permissions }
+          : { kind: route.access.kind },
       responses: {
-        [String(route.successStatus)]: {
-          description: 'Success',
-          content: { 'application/json': { schema: toSchema(route.response, 'output') } },
-        },
+        [String(route.successStatus)]: isRedirect
+          ? { description: 'Redirect', headers: { Location: { schema: { type: 'string' } } } }
+          : {
+              description: 'Success',
+              content: { 'application/json': { schema: toSchema(route.response, 'output') } },
+            },
         default: {
           description: 'Error',
           content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } },
@@ -76,6 +84,13 @@ export function buildOpenApiDocument(registry: RouteRegistry, version: string): 
       },
     };
     const params = parameters(route);
+    const security: Record<string, string[]> = {};
+    if (route.access.kind === 'customer' || route.access.kind === 'optionalCustomer') {
+      security.customerSession = [];
+    }
+    if (route.access.kind === 'staff') security.adminSession = [];
+    if (route.method !== 'get' && route.csrf) security.csrfToken = [];
+    if (Object.keys(security).length > 0) operation.security = [security];
     if (params.length > 0) operation.parameters = params;
     if (route.body) {
       operation.requestBody = {
@@ -90,7 +105,19 @@ export function buildOpenApiDocument(registry: RouteRegistry, version: string): 
     openapi: '3.1.0',
     info: { title: 'ZyroCommerce API', version },
     paths,
-    components: { schemas: { Error: ERROR_SCHEMA } },
+    components: {
+      schemas: { Error: ERROR_SCHEMA },
+      securitySchemes: {
+        customerSession: { type: 'apiKey', in: 'cookie', name: 'zc_at' },
+        adminSession: { type: 'apiKey', in: 'cookie', name: 'zc_admin_at' },
+        csrfToken: {
+          type: 'apiKey',
+          in: 'header',
+          name: 'x-csrf-token',
+          description: 'Token from GET /auth/csrf. Required on every POST, PUT, PATCH and DELETE.',
+        },
+      },
+    },
   };
 }
 

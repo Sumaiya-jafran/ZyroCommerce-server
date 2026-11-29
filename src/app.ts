@@ -1,3 +1,4 @@
+import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
@@ -7,12 +8,17 @@ import { RouteRegistry } from './http/route.js';
 import type { Logger } from './lib/logger.js';
 import { createErrorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { createRequestLogger, REQUEST_ID_HEADER } from './middleware/request-logger.js';
+import { CSRF_HEADER } from './modules/auth/csrf.js';
+import { mountAuthRoutes } from './modules/auth/routes.js';
+import type { AuthServices } from './modules/auth/services.js';
 import { healthRouter, type HealthDeps } from './modules/health/routes.js';
 
 export interface AppDeps {
   env: Pick<Env, 'CORS_ORIGINS' | 'TRUST_PROXY_HOPS' | 'JSON_BODY_LIMIT'>;
   logger: Logger;
   health: HealthDeps;
+  /** Sign-in, sessions and the permission gate. Without it only public routes can be defined. */
+  auth?: AuthServices;
   /** Mounts extra routers before the 404 handler. Used by tests; production passes nothing. */
   extraRoutes?: (app: Express, registry: RouteRegistry) => void;
 }
@@ -24,7 +30,13 @@ export interface App {
 
 export function createApp(deps: AppDeps): App {
   const app = express();
-  const registry = new RouteRegistry();
+  const registry = new RouteRegistry({
+    gate: deps.auth?.gate,
+    csrf: {
+      secure: deps.auth?.config.secureCookies ?? false,
+      allowedOrigins: deps.env.CORS_ORIGINS,
+    },
+  });
 
   app.disable('x-powered-by');
   app.set('trust proxy', deps.env.TRUST_PROXY_HOPS);
@@ -35,13 +47,16 @@ export function createApp(deps: AppDeps): App {
     cors({
       origin: deps.env.CORS_ORIGINS,
       credentials: true,
+      allowedHeaders: ['Content-Type', CSRF_HEADER, REQUEST_ID_HEADER],
       exposedHeaders: [REQUEST_ID_HEADER],
       maxAge: 600,
     }),
   );
   app.use(express.json({ limit: deps.env.JSON_BODY_LIMIT, strict: true }));
+  app.use(cookieParser());
 
   app.use(healthRouter(registry, '/', deps.health));
+  if (deps.auth) mountAuthRoutes(app, registry, deps.auth);
   deps.extraRoutes?.(app, registry);
 
   app.use(notFoundHandler);
