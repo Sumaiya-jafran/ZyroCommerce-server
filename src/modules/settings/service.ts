@@ -24,6 +24,8 @@ export const SETTING_SCHEMAS = {
     .nullable(),
   /** Orders at or above this total (paisa) score HIGH_VALUE in the risk check (A-17). Null = off. */
   'risk.highValueThreshold': Money.nullable(),
+  /** Largest product image upload in bytes (A-10: 5 MB). Hard ceiling 10 MB. */
+  'uploads.maxImageBytes': z.number().int().min(100_000).max(10_000_000),
 } as const;
 
 export type SettingKey = keyof typeof SETTING_SCHEMAS;
@@ -35,6 +37,7 @@ export const SETTING_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
   'order.maxItemsPerOrder': 20,
   'shop.whatsappNumber': null,
   'risk.highValueThreshold': 1_000_000,
+  'uploads.maxImageBytes': 5_000_000,
 };
 
 export async function getSetting<K extends SettingKey>(

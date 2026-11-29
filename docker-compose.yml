@@ -54,6 +54,9 @@ services:
       API_PUBLIC_URL: http://localhost:4000
       MAIL_DRIVER: smtp
       SMTP_URL: smtp://mailpit:1025
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - uploads:/app/uploads
     ports:
       - '4000:4000'
     depends_on:
@@ -79,4 +82,5 @@ services:
         condition: service_healthy
 
 volumes:
+  uploads:
   postgres-data:

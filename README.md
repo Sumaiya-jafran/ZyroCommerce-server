@@ -4,7 +4,7 @@ The Express and TypeScript API for ZyroCommerce, a jersey shop with a storefront
 
 Requirements are in [`docs/PRD.md`](docs/PRD.md), which is the source of truth. Assumptions, open questions and deviations are in [`docs/decisions.md`](docs/decisions.md).
 
-> Status: Milestone 1 (domain core: schema, state machines, pricing, inventory, audit, permissions). HTTP routes for these arrive from Milestone 2.
+> Status: Milestone 5 (admin catalogue and inventory). Done: domain core (M1), sign-in (M2), catalogue and delivery fees (M3), cart and COD checkout (M4), admin products, photos and stock (M5). Next: admin orders, customers and the job worker (M6).
 
 ## Stack
 
@@ -96,6 +96,8 @@ All variables are validated at start-up by [`src/config/env.ts`](src/config/env.
 | `CORS_ORIGINS`                              | No            | `http://localhost:3000`                      | Allowed browser origins, comma-separated; https only in production |
 | `TRUST_PROXY_HOPS`                          | No            | `0`                                          | Reverse-proxy hops to trust for client IPs                         |
 | `JSON_BODY_LIMIT`                           | No            | `100kb`                                      | Largest accepted JSON body                                         |
+| `UPLOAD_DIR`                                | No            | `uploads`                                    | Folder for product photos (a volume in Docker)                     |
+| `MEDIA_PUBLIC_URL`                          | No            | `API_PUBLIC_URL` + `/media`                  | Public URL of that folder, if served from elsewhere (a CDN)        |
 
 Secrets live only in the environment. Commit `.env.example`, never `.env`.
 
@@ -168,6 +170,23 @@ How checkout keeps the rules (`src/modules/checkout/service.ts`), all in one tra
 5. Reserves stock with one conditional update per variant (an `InventoryMovement` for each), then empties the cart.
 
 Guests track orders with the link in the confirmation email (the secret is in the URL fragment) or with order number plus phone. Phone numbers are stored as `+8801XXXXXXXXX` (`src/domain/phone.ts`).
+
+## Admin catalogue and stock
+
+Admin routes need a staff sign-in and the named permission; every change of price, stock or status is audited.
+
+| Route                                                                                                                                           | Permission      | What                                                                      |
+| ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------- | ------------------------------------------------------------------------- |
+| `GET/POST /admin/catalog/products`, `GET/PATCH /admin/catalog/products/:id`                                                                     | Manage products | List, search (name, web address, SKU), create drafts, edit                |
+| `POST /admin/catalog/products/:id/status`, `.../duplicate`                                                                                      | Manage products | Publish (needs a photo and an active size), unpublish, archive, duplicate |
+| `POST /admin/catalog/products/:id/variants`, `PATCH /admin/catalog/variants/:id`                                                                | Manage products | Add, edit or turn off sizes (opening stock also needs Manage stock)       |
+| `POST /admin/catalog/products/:id/images` (multipart `file`, `altText`), `PUT .../images/arrangement`, `PATCH/DELETE /admin/catalog/images/:id` | Manage products | Photos: checked, resized to 1600 px WebP, ordered                         |
+| `GET /admin/catalog/products/export.csv`                                                                                                        | Manage products | CSV export, one row per size                                              |
+| `GET /admin/catalog/reference`, `POST /admin/catalog/reference/:kind`, `POST /admin/catalog/size-charts`                                        | Manage products | Categories, leagues, teams, brands, size charts                           |
+| `GET /admin/inventory/attention`, `POST /admin/inventory/variants/:id/adjust`, `.../inspect-returns`, `GET .../movements`                       | Manage stock    | Low stock, stock changes with a reason and note, returns, history         |
+| `GET /catalog/products/:slug/related`                                                                                                           | anyone          | Up to 4 related in-stock products                                         |
+
+Photos are stored by `src/modules/media/storage.ts` (local disk now; an S3-compatible store is planned, see A-56 and Q-27).
 
 ## Domain rules and where they live
 

@@ -8,6 +8,7 @@ import { access } from '../auth/gate.js';
 import {
   getFilters,
   getProductBySlug,
+  listRelatedProducts,
   listProducts,
   listSitemapProducts,
   SORTS,
@@ -154,6 +155,28 @@ export function catalogRouter(registry: RouteRegistry, prisma: PrismaClient): Ro
       if (!product) throw Errors.notFound('Product not found');
       res.setHeader('Cache-Control', cache);
       return { ...product, updatedAt: product.updatedAt.toISOString() };
+    },
+  );
+
+  defineRoute(
+    router,
+    registry,
+    mount,
+    {
+      method: 'get',
+      path: '/products/:slug/related',
+      access: access.public,
+      summary:
+        'Up to 4 in-stock products like this one: same team, then league, then category (FR-03).',
+      tags: ['catalog'],
+      params: z.object({ slug: Slug }),
+      response: z.object({ items: z.array(ProductCardSchema) }),
+    },
+    async ({ params }, { res }) => {
+      const items = await listRelatedProducts(prisma, params.slug);
+      if (!items) throw Errors.notFound('Product not found');
+      res.setHeader('Cache-Control', cache);
+      return { items };
     },
   );
 

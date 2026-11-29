@@ -3,6 +3,7 @@ import { createAuth, createMailer, createRateLimiter } from './bootstrap.js';
 import { loadEnv } from './config/env.js';
 import { createLogger } from './lib/logger.js';
 import { createPrisma, isDatabaseUp } from './lib/prisma.js';
+import { LocalDiskStorage } from './modules/media/storage.js';
 import { VERSION } from './version.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
@@ -25,6 +26,10 @@ function main(): void {
     health: { version: VERSION, checkDatabase: () => isDatabaseUp(prisma) },
     auth,
     prisma,
+    media: new LocalDiskStorage(
+      env.UPLOAD_DIR,
+      env.MEDIA_PUBLIC_URL ?? `${env.API_PUBLIC_URL}/media`,
+    ),
   });
 
   const server = app.listen(env.PORT, () => {

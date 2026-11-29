@@ -13,6 +13,7 @@ import { CSRF_HEADER } from './modules/auth/csrf.js';
 import { mountAuthRoutes } from './modules/auth/routes.js';
 import type { AuthServices } from './modules/auth/services.js';
 import { addressesRouter } from './modules/account/addresses.js';
+import { adminCatalogRouter, adminInventoryRouter } from './modules/admin-catalog/routes.js';
 import { cartRouter } from './modules/cart/routes.js';
 import { catalogRouter } from './modules/catalog/routes.js';
 import { checkoutRouter } from './modules/checkout/routes.js';
@@ -21,6 +22,7 @@ import { OrderLinkCodec } from './modules/orders/identifiers.js';
 import { accountOrdersRouter, orderLookupRouter } from './modules/orders/routes.js';
 import { healthRouter, type HealthDeps } from './modules/health/routes.js';
 import { locationsRouter } from './modules/locations/routes.js';
+import type { ImageStorage } from './modules/media/storage.js';
 import { settingsRouters } from './modules/settings/routes.js';
 
 export interface AppDeps {
@@ -31,6 +33,8 @@ export interface AppDeps {
   auth?: AuthServices;
   /** Database for the catalogue, locations and settings routes. Admin routes also need `auth`. */
   prisma?: PrismaClient;
+  /** Where uploaded product images go. Without it, image upload routes are not mounted. */
+  media?: ImageStorage;
   /** Mounts extra routers before the 404 handler. Used by tests; production passes nothing. */
   extraRoutes?: (app: Express, registry: RouteRegistry) => void;
 }
@@ -68,6 +72,23 @@ export function createApp(deps: AppDeps): App {
   app.use(cookieParser());
 
   app.use(healthRouter(registry, '/', deps.health));
+  if (deps.media?.localDir) {
+    // Uploaded product photos. File names are random and never reused, so they cache forever.
+    app.use(
+      '/media',
+      (_req, res, next) => {
+        res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+        next();
+      },
+      express.static(deps.media.localDir, {
+        immutable: true,
+        maxAge: '365d',
+        index: false,
+        dotfiles: 'deny',
+        redirect: false,
+      }),
+    );
+  }
   if (deps.auth) mountAuthRoutes(app, registry, deps.auth);
   if (deps.prisma) {
     app.use('/catalog', catalogRouter(registry, deps.prisma));
@@ -92,6 +113,9 @@ export function createApp(deps: AppDeps): App {
       app.use('/orders', orderLookupRouter(registry, prisma, auth, links));
       app.use('/account', accountOrdersRouter(registry, prisma));
       app.use('/account', addressesRouter(registry, prisma));
+      if (deps.media)
+        app.use('/admin/catalog', adminCatalogRouter(registry, prisma, auth, deps.media));
+      app.use('/admin/inventory', adminInventoryRouter(registry, prisma));
     }
   }
   deps.extraRoutes?.(app, registry);

@@ -350,3 +350,46 @@ function sizeChartOf(chart: { name: string; unit: string; rows: unknown } | null
   const rows = SizeChartRows.safeParse(chart.rows);
   return rows.success ? { name: chart.name, unit: chart.unit, rows: rows.data } : null;
 }
+
+export const RELATED_LIMIT = 4;
+
+/**
+ * Related products for a product page (FR-03): published, in stock, and closest first: same
+ * team, then same league, then same category, then the most popular. Never the product itself.
+ */
+export async function listRelatedProducts(
+  prisma: PrismaClient,
+  slug: string,
+  limit = RELATED_LIMIT,
+): Promise<ProductCard[] | null> {
+  const source = await prisma.product.findFirst({
+    where: { slug, status: 'PUBLISHED' },
+    select: { id: true, teamId: true, leagueId: true, categoryId: true },
+  });
+  if (!source) return null;
+  const rows = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT p."id"
+    FROM "Product" p
+    WHERE p."status" = 'PUBLISHED'
+      AND p."id" <> ${source.id}::uuid
+      AND EXISTS (
+        SELECT 1 FROM "ProductVariant" v
+        WHERE v."productId" = p."id" AND v."isActive" AND v."stockQty" > 0)
+    ORDER BY
+      (p."teamId" IS NOT DISTINCT FROM ${source.teamId}::uuid AND p."teamId" IS NOT NULL) DESC,
+      (p."leagueId" IS NOT DISTINCT FROM ${source.leagueId}::uuid AND p."leagueId" IS NOT NULL) DESC,
+      (p."categoryId" = ${source.categoryId}::uuid) DESC,
+      p."popularityScore" DESC,
+      p."id"
+    LIMIT ${limit}`;
+  const ids = rows.map((r) => r.id);
+  const products = await prisma.product.findMany({
+    where: { id: { in: ids } },
+    include: productInclude,
+  });
+  const byId = new Map(products.map((p) => [p.id, p]));
+  return ids.flatMap((id) => {
+    const product = byId.get(id);
+    return product ? [toCard(product, undefined)] : [];
+  });
+}

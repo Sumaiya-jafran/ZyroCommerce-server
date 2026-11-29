@@ -1,3 +1,5 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { Express } from 'express';
 import request from 'supertest';
 
@@ -8,6 +10,7 @@ import type { GoogleOAuth, GoogleProfile } from '../../src/modules/auth/google.j
 import { hashPassword } from '../../src/modules/auth/password.js';
 import { createAuthServices } from '../../src/modules/auth/services.js';
 import { MemoryMailer } from '../../src/modules/mail/mailer.js';
+import { LocalDiskStorage } from '../../src/modules/media/storage.js';
 import type { Permission, StaffPreset } from '../../src/generated/prisma/enums.js';
 import { PRESET_PERMISSIONS } from '../../src/domain/permissions.js';
 import { prisma } from './db.js';
@@ -66,6 +69,9 @@ export class FakeGoogle implements GoogleOAuth {
   }
 }
 
+/** Uploaded test images land here (cleared by the tests that use it). */
+export const TEST_UPLOAD_DIR = join(tmpdir(), 'zyrocommerce-test-uploads');
+
 export interface AuthTestApp {
   app: Express;
   registry: RouteRegistry;
@@ -105,6 +111,7 @@ export function buildAuthApp(
     health: { version: 'test', checkDatabase: () => Promise.resolve(true) },
     auth,
     prisma,
+    media: new LocalDiskStorage(TEST_UPLOAD_DIR, `${API_URL}/media`),
     ...(options.extraRoutes ? { extraRoutes: options.extraRoutes } : {}),
   });
   return { app, registry, mailer, clock, google, lines: capture.lines };

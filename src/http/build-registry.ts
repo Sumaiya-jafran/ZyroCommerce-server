@@ -1,9 +1,13 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { createApp } from '../app.js';
 import { createLogger } from '../lib/logger.js';
 import { createPrisma } from '../lib/prisma.js';
 import { MemoryRateLimitStore, RateLimiter } from '../lib/rate-limit.js';
 import { createAuthServices } from '../modules/auth/services.js';
 import { MemoryMailer } from '../modules/mail/mailer.js';
+import { LocalDiskStorage } from '../modules/media/storage.js';
 import type { RouteRegistry } from './route.js';
 
 /**
@@ -32,6 +36,11 @@ export function buildRegistry(): RouteRegistry {
     health: { version: '0.0.0', checkDatabase: () => Promise.resolve(true) },
     auth,
     prisma,
+    // Never written to: the registry is only read for the OpenAPI document.
+    media: new LocalDiskStorage(
+      join(tmpdir(), 'zyrocommerce-openapi'),
+      'http://localhost:4000/media',
+    ),
   });
   return registry;
 }

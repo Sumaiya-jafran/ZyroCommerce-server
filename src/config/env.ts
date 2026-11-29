@@ -29,6 +29,10 @@ const EnvSchema = z
     /** smtp (Mailpit locally), resend (production), or memory (tests only). */
     MAIL_DRIVER: z.enum(['smtp', 'resend', 'memory']).default('smtp'),
     MAIL_FROM: z.string().min(3).default('ZyroCommerce <no-reply@zyrocommerce.local>'),
+    /** Folder for uploaded product images (local disk storage, Q-27). */
+    UPLOAD_DIR: z.string().min(1).default('uploads'),
+    /** Public base URL for uploaded images. Defaults to API_PUBLIC_URL + /media. */
+    MEDIA_PUBLIC_URL: z.url({ protocol: /^https?$/ }).optional(),
     SMTP_URL: z.url({ protocol: /^smtps?$/ }).default('smtp://localhost:1025'),
     RESEND_API_KEY: z.string().min(1).optional(),
     /** Origins allowed to call the API with credentials, comma-separated. */

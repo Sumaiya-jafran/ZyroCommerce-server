@@ -208,6 +208,29 @@ describe('product page', () => {
     expect(res.body).toMatchObject({ inStock: false });
   });
 
+  it('suggests related products: same team first, in stock only, never itself', async () => {
+    const res = await request(app())
+      .get('/catalog/products/riverside-rovers-home-jersey-2026/related')
+      .expect(200);
+    const items = (
+      res.body as { items: { slug: string; inStock: boolean; team: { name: string } | null }[] }
+    ).items;
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.length).toBeLessThanOrEqual(4);
+    expect(items.map((i) => i.slug)).not.toContain('riverside-rovers-home-jersey-2026');
+    expect(items.every((i) => i.inStock)).toBe(true);
+    expect(items[0]?.team?.name).toBe('Riverside Rovers');
+
+    // A sold-out product is never suggested.
+    const padma = await request(app())
+      .get('/catalog/products/padma-falcons-home-jersey-2026/related')
+      .expect(200);
+    expect((padma.body as { items: { slug: string }[] }).items.map((i) => i.slug)).not.toContain(
+      'padma-falcons-third-jersey-2026',
+    );
+    await request(app()).get('/catalog/products/no-such-jersey/related').expect(404);
+  });
+
   it('lists filters and sitemap entries', async () => {
     const filters = (await request(app()).get('/catalog/filters').expect(200)).body as {
       sizes: string[];

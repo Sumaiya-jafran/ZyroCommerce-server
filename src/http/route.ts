@@ -38,6 +38,13 @@ export interface RouteSpec<
   response: TResponse;
   /** Success status code. Default 200. A 3xx route redirects with `res.redirect` and returns nothing. */
   successStatus?: number;
+  /**
+   * 'multipart': the body is form fields plus one `file` (parsed by upload middleware mounted
+   * before the route); `body` validates the text fields.
+   */
+  bodyType?: 'json' | 'multipart';
+  /** 'csv': the handler sends text/csv itself and returns nothing. */
+  responseType?: 'json' | 'csv';
 }
 
 export interface RouteInput<TBody, TQuery, TParams> {
@@ -66,6 +73,8 @@ export interface RegisteredRoute {
   successStatus: number;
   access: Access;
   csrf: boolean;
+  bodyType: 'json' | 'multipart';
+  responseType: 'json' | 'csv';
 }
 
 export interface SecurityConfig {
@@ -141,6 +150,8 @@ export function defineRoute<
     successStatus,
     access: spec.access,
     csrf,
+    bodyType: spec.bodyType ?? 'json',
+    responseType: spec.responseType ?? 'json',
   });
 
   router[spec.method](spec.path, (req: Request, res: Response, next: NextFunction) => {

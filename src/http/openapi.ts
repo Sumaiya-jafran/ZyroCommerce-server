@@ -73,10 +73,12 @@ export function buildOpenApiDocument(registry: RouteRegistry, version: string): 
       responses: {
         [String(route.successStatus)]: isRedirect
           ? { description: 'Redirect', headers: { Location: { schema: { type: 'string' } } } }
-          : {
-              description: 'Success',
-              content: { 'application/json': { schema: toSchema(route.response, 'output') } },
-            },
+          : route.responseType === 'csv'
+            ? { description: 'CSV file', content: { 'text/csv': { schema: { type: 'string' } } } }
+            : {
+                description: 'Success',
+                content: { 'application/json': { schema: toSchema(route.response, 'output') } },
+              },
         default: {
           description: 'Error',
           content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } },
@@ -92,7 +94,24 @@ export function buildOpenApiDocument(registry: RouteRegistry, version: string): 
     if (route.method !== 'get' && route.csrf) security.csrfToken = [];
     if (Object.keys(security).length > 0) operation.security = [security];
     if (params.length > 0) operation.parameters = params;
-    if (route.body) {
+    if (route.body && route.bodyType === 'multipart') {
+      const fields = toSchema(route.body, 'input') as {
+        properties?: JsonObject;
+        required?: string[];
+      };
+      operation.requestBody = {
+        required: true,
+        content: {
+          'multipart/form-data': {
+            schema: {
+              type: 'object',
+              properties: { ...fields.properties, file: { type: 'string', format: 'binary' } },
+              required: [...(fields.required ?? []), 'file'],
+            },
+          },
+        },
+      };
+    } else if (route.body) {
       operation.requestBody = {
         required: true,
         content: { 'application/json': { schema: toSchema(route.body, 'input') } },

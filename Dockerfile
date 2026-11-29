@@ -20,6 +20,8 @@ COPY --from=build --chown=app:app /app/node_modules ./node_modules
 COPY --from=build --chown=app:app /app/dist ./dist
 COPY --from=build --chown=app:app /app/prisma ./prisma
 COPY --from=build --chown=app:app /app/prisma.config.ts ./
+# Uploaded photos (a volume in docker-compose); owned by app so the server can write them.
+RUN mkdir -p /app/uploads && chown app:app /app/uploads
 USER app
 EXPOSE 4000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --retries=5 \
