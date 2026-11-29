@@ -17,7 +17,12 @@ import { randomToken, sha256Hex } from '../../lib/crypto.js';
 import { AppError } from '../../lib/errors.js';
 import type { PrismaClient, Tx } from '../../lib/prisma.js';
 import { stockStatus, type StockStatus } from '../catalog/service.js';
-import { liveOfferOfProduct, loadLiveOffers, toOfferSummary, type OfferSummary } from '../offers/live.js';
+import {
+  liveOfferOfProduct,
+  loadLiveOffers,
+  toOfferSummary,
+  type OfferSummary,
+} from '../offers/live.js';
 import { getDeliverySettings, getPricingSettings } from '../settings/service.js';
 
 /** Carts not touched for this long are ignored and later deleted. */

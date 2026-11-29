@@ -46,12 +46,8 @@ describe('buy X get Y', () => {
   });
 
   it('needs full groups: 3 units get one free, 4 get two', () => {
-    expect(
-      applyOffers([line('a', 'p1', 100_000, 3)], [bogo]).applied[0]?.discount,
-    ).toBe(100_000);
-    expect(applyOffers([line('a', 'p1', 100_000, 4)], [bogo]).applied[0]?.discount).toBe(
-      200_000,
-    );
+    expect(applyOffers([line('a', 'p1', 100_000, 3)], [bogo]).applied[0]?.discount).toBe(100_000);
+    expect(applyOffers([line('a', 'p1', 100_000, 4)], [bogo]).applied[0]?.discount).toBe(200_000);
     expect(applyOffers([line('a', 'p1', 100_000, 1)], [bogo]).applied).toEqual([]);
   });
 

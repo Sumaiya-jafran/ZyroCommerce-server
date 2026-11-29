@@ -116,7 +116,10 @@ function unitDiscounts(rule: OfferRule, units: Unit[]): Map<Unit, number> {
   return result;
 }
 
-export function applyOffers(lines: readonly OfferLine[], offers: readonly LiveOffer[]): OfferResult {
+export function applyOffers(
+  lines: readonly OfferLine[],
+  offers: readonly LiveOffer[],
+): OfferResult {
   const offerOf = new Map<string, LiveOffer>();
   for (const offer of offers) {
     for (const productId of offer.productIds) {

@@ -60,7 +60,10 @@ const OfferFieldsSchema = z
     buyQty: z.number().int().min(1).max(5).nullable().optional(),
     getQty: z.number().int().min(1).max(5).nullable().optional(),
     getPercentOff: z.number().int().min(1).max(100).nullable().optional(),
-    bundleSize: z.union([z.literal(2), z.literal(3)]).nullable().optional(),
+    bundleSize: z
+      .union([z.literal(2), z.literal(3)])
+      .nullable()
+      .optional(),
     bundlePrice: Paisa.nullable().optional(),
     startsAt: When,
     endsAt: When,

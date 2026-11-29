@@ -45,7 +45,12 @@ export const CartSchema = z.object({
   subtotal: z.number().int(),
   discountTotal: z.number().int(),
   offers: z.array(
-    z.object({ offerId: z.uuid(), slug: z.string(), title: z.string(), discount: z.number().int() }),
+    z.object({
+      offerId: z.uuid(),
+      slug: z.string(),
+      title: z.string(),
+      discount: z.number().int(),
+    }),
   ),
   deliveryFee: z.number().int().nullable(),
   total: z.number().int().nullable(),
