@@ -4,6 +4,7 @@ import express, { type Express } from 'express';
 import helmet from 'helmet';
 
 import type { Env } from './config/env.js';
+import { keepRawBody } from './http/raw-body.js';
 import { RouteRegistry } from './http/route.js';
 import type { Logger } from './lib/logger.js';
 import type { PrismaClient } from './lib/prisma.js';
@@ -18,6 +19,8 @@ import { adminCustomersRouter } from './modules/admin-customers/routes.js';
 import { adminOrdersRouter } from './modules/admin-orders/routes.js';
 import { cartRouter } from './modules/cart/routes.js';
 import { catalogRouter } from './modules/catalog/routes.js';
+import type { CourierRegistry } from './modules/courier/adapter.js';
+import { adminCourierRouter, courierWebhookRouter } from './modules/courier/routes.js';
 import { checkoutRouter } from './modules/checkout/routes.js';
 import { CheckoutService } from './modules/checkout/service.js';
 import { OrderLinkCodec } from './modules/orders/identifiers.js';
@@ -37,6 +40,8 @@ export interface AppDeps {
   prisma?: PrismaClient;
   /** Where uploaded product images go. Without it, image upload routes are not mounted. */
   media?: ImageStorage;
+  /** Couriers for booking and webhooks. Without it, no courier routes are mounted. */
+  couriers?: CourierRegistry;
   /** Mounts extra routers before the 404 handler. Used by tests; production passes nothing. */
   extraRoutes?: (app: Express, registry: RouteRegistry) => void;
 }
@@ -70,7 +75,7 @@ export function createApp(deps: AppDeps): App {
       maxAge: 600,
     }),
   );
-  app.use(express.json({ limit: deps.env.JSON_BODY_LIMIT, strict: true }));
+  app.use(express.json({ limit: deps.env.JSON_BODY_LIMIT, strict: true, verify: keepRawBody }));
   app.use(cookieParser());
 
   app.use(healthRouter(registry, '/', deps.health));
@@ -97,6 +102,9 @@ export function createApp(deps: AppDeps): App {
     app.use('/locations', locationsRouter(registry, deps.prisma));
     const settings = settingsRouters(registry, deps.prisma);
     app.use('/shop', settings.shop);
+    if (deps.couriers) {
+      app.use('/webhooks', courierWebhookRouter(registry, deps.prisma, deps.couriers, deps.logger));
+    }
     if (deps.auth) {
       const { auth, prisma } = deps;
       const links = new OrderLinkCodec(auth.config.secret);
@@ -117,6 +125,9 @@ export function createApp(deps: AppDeps): App {
       app.use('/admin/inventory', adminInventoryRouter(registry, prisma));
       app.use('/admin/orders', adminOrdersRouter(registry, prisma, auth, links));
       app.use('/admin/customers', adminCustomersRouter(registry, prisma, auth));
+      if (deps.couriers) {
+        app.use('/admin', adminCourierRouter(registry, prisma, deps.couriers, deps.logger));
+      }
     }
   }
   deps.extraRoutes?.(app, registry);

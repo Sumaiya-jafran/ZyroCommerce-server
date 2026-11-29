@@ -8,6 +8,7 @@ import type { Prisma } from '../../generated/prisma/client.js';
 import type { OrderStatus } from '../../generated/prisma/enums.js';
 import type { PrismaClient, Tx } from '../../lib/prisma.js';
 import { AppError } from '../../lib/errors.js';
+import { shipmentCarrier } from '../courier/labels.js';
 import { getSetting } from '../settings/service.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -17,6 +18,7 @@ export const adminOrderInclude = {
   statusEvents: { orderBy: { createdAt: 'asc' as const } },
   paymentEvents: { orderBy: { createdAt: 'asc' as const } },
   transactions: { include: { refunds: { orderBy: { createdAt: 'asc' as const } } } },
+  shipments: { orderBy: { createdAt: 'desc' as const } },
 } satisfies Prisma.OrderInclude;
 
 type AdminOrderRow = Prisma.OrderGetPayload<{ include: typeof adminOrderInclude }>;
@@ -194,6 +196,20 @@ function toAdminOrder(
         by: people.get(r.actorId) ?? 'Staff',
       })),
     ),
+    shipments: order.shipments.map((sh) => ({
+      id: sh.id,
+      courier: sh.courier,
+      carrier: shipmentCarrier(sh),
+      bookingStatus: sh.bookingStatus,
+      consignmentId: sh.consignmentId,
+      trackingCode: sh.trackingCode,
+      trackingStatus: sh.trackingStatus,
+      rawStatus: sh.rawStatus,
+      codAmount: sh.codAmount,
+      bookedAt: sh.bookedAt?.toISOString() ?? null,
+      lastSyncedAt: sh.lastSyncedAt?.toISOString() ?? null,
+      createdAt: sh.createdAt.toISOString(),
+    })),
     timeline: timeline.map((t) => ({ ...t, at: t.at.toISOString() })),
   };
 }

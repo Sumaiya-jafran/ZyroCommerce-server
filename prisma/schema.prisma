@@ -655,6 +655,8 @@ model Shipment {
   id             String          @id @default(uuid(7)) @db.Uuid
   orderId        String          @db.Uuid
   courier        CourierProvider
+  /// For MANUAL shipments: the courier's name as staff typed it (e.g. "Sundarban Courier").
+  carrierName    String?
   consignmentId  String?
   trackingCode   String?
   bookingStatus  BookingStatus   @default(NOT_BOOKED)
@@ -668,6 +670,7 @@ model Shipment {
   order          Order           @relation(fields: [orderId], references: [id])
 
   @@unique([courier, consignmentId])
+  @@index([orderId])
 }
 
 model WebhookEvent {

@@ -4,7 +4,7 @@ The Express and TypeScript API for ZyroCommerce, a jersey shop with a storefront
 
 Requirements are in [`docs/PRD.md`](docs/PRD.md), which is the source of truth. Assumptions, open questions and deviations are in [`docs/decisions.md`](docs/decisions.md).
 
-> Status: Milestone 6 (admin orders and customers). Done: domain core (M1), sign-in (M2), catalogue and delivery fees (M3), cart and COD checkout (M4), admin products, photos and stock (M5), admin orders, customers, fraud checks and the job worker (M6). Next: courier (mock adapter, M7).
+> Status: Milestone 7 (courier). Done: domain core (M1), sign-in (M2), catalogue and delivery fees (M3), cart and COD checkout (M4), admin products, photos and stock (M5), admin orders, customers, fraud checks and the job worker (M6), courier booking, manual tracking ids and courier webhooks on a test courier (M7). Next: staff, settings, reports and audit log (M8).
 
 ## Stack
 
@@ -98,6 +98,9 @@ All variables are validated at start-up by [`src/config/env.ts`](src/config/env.
 | `JSON_BODY_LIMIT`                           | No            | `100kb`                                      | Largest accepted JSON body                                         |
 | `UPLOAD_DIR`                                | No            | `uploads`                                    | Folder for product photos (a volume in Docker)                     |
 | `MEDIA_PUBLIC_URL`                          | No            | `API_PUBLIC_URL` + `/media`                  | Public URL of that folder, if served from elsewhere (a CDN)        |
+| `RUN_WORKER_IN_API`                         | No            | `false`                                      | Run the job worker inside the API process                          |
+| `COURIER_MOCK`                              | No            | `true` outside production                    | The test courier; refused in production                            |
+| `COURIER_MOCK_WEBHOOK_SECRET`               | No            | Derived from `AUTH_SECRET`                   | Signs the test courier's webhooks                                  |
 
 Secrets live only in the environment. Commit `.env.example`, never `.env`.
 
@@ -263,4 +266,16 @@ Logs never contain phone numbers, addresses, emails or tokens (`src/lib/redact.t
 
 ## Courier adapter
 
-Couriers are added in Milestone 7. Until credentials are supplied, only a mock adapter exists and no live courier API is ever called. This section will describe how to switch adapters.
+No real courier is connected yet (Q-03), so no live courier API is ever called. Couriers sit behind one interface, `CourierAdapter` in [`src/modules/courier/adapter.ts`](src/modules/courier/adapter.ts): `book`, `verifyWebhook`, `parseWebhook` and `trackingUrl`, with our own tracking statuses (`BOOKED` … `RETURNED`). The test courier ([`mock.ts`](src/modules/courier/mock.ts)) books parcels inside the app and signs its webhooks with HMAC-SHA256 like a real courier.
+
+| Route                                     | Permission                      | What                                                                               |
+| ----------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------- |
+| `GET /admin/couriers`                     | View orders                     | Couriers that can be booked                                                        |
+| `POST /admin/orders/:id/shipments`        | Update orders + Manage couriers | Book; queued and retried by the worker if the courier is down (`courier.book` job) |
+| `POST /admin/orders/:id/shipments/manual` | Update orders + Manage couriers | Tracking id typed by hand; marks the order shipped by default                      |
+| `POST /admin/shipments/:id/mock-event`    | Update orders + Manage couriers | Test courier only, never in production: act out a courier status update            |
+| `POST /webhooks/courier/:provider`        | Signature                       | Courier status updates, stored once per event id in `WebhookEvent`                 |
+
+Courier statuses move the order with actor `COURIER` along the status machine (A-74); orders on hold or cancelled are left to staff. The webhook signature is checked against the raw request bytes ([`src/http/raw-body.ts`](src/http/raw-body.ts)).
+
+To add a real courier: write an adapter for it, register it in `createCouriers` ([`src/bootstrap.ts`](src/bootstrap.ts)) only when its credentials are set, and add its credentials to `src/config/env.ts` and `.env.example`.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { createCouriers } from '../../src/bootstrap.js';
 import { loadEnv } from '../../src/config/env.js';
 
 const base = {
@@ -78,5 +79,18 @@ describe('loadEnv', () => {
     ).toThrow(/AUTH_SECRET/);
     expect(() => loadEnv({ ...production, MAIL_DRIVER: 'memory' })).toThrow(/MAIL_DRIVER/);
     expect(() => loadEnv({ ...production, WEB_ORIGIN: 'http://shop.test' })).toThrow(/WEB_ORIGIN/);
+    expect(() => loadEnv({ ...production, COURIER_MOCK: 'true' })).toThrow(/COURIER_MOCK/);
+  });
+
+  it('turns the test courier on outside production and off in production', () => {
+    const base = {
+      DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
+      AUTH_SECRET: 'x'.repeat(40),
+    };
+    const dev = loadEnv(base);
+    expect(createCouriers(dev).has('MOCK')).toBe(true);
+    expect(createCouriers(loadEnv({ ...base, COURIER_MOCK: 'false' })).has('MOCK')).toBe(false);
+    const prod = { ...dev, NODE_ENV: 'production' as const, COURIER_MOCK: undefined };
+    expect(createCouriers(prod).size).toBe(0);
   });
 });

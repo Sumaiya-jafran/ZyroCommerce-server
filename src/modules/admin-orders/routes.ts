@@ -108,6 +108,23 @@ export const AdminOrderSchema = z.object({
       by: z.string(),
     }),
   ),
+  /** Newest first. At most one is QUEUED or BOOKED at a time. */
+  shipments: z.array(
+    z.object({
+      id: Id,
+      courier: z.enum(['MOCK', 'PATHAO', 'STEADFAST', 'REDX', 'MANUAL']),
+      carrier: z.string(),
+      bookingStatus: z.enum(['NOT_BOOKED', 'QUEUED', 'BOOKED', 'FAILED', 'CANCELLED']),
+      consignmentId: z.string().nullable(),
+      trackingCode: z.string().nullable(),
+      trackingStatus: z.string().nullable(),
+      rawStatus: z.string().nullable(),
+      codAmount: z.number().int(),
+      bookedAt: z.iso.datetime().nullable(),
+      lastSyncedAt: z.iso.datetime().nullable(),
+      createdAt: z.iso.datetime(),
+    }),
+  ),
   timeline: z.array(
     z.object({
       at: z.iso.datetime(),

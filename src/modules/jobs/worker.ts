@@ -8,6 +8,8 @@ import { randomUUID } from 'node:crypto';
 
 import type { Logger } from '../../lib/logger.js';
 import type { PrismaClient } from '../../lib/prisma.js';
+import { retryBookingJob } from '../courier/service.js';
+import type { CourierRegistry } from '../courier/adapter.js';
 import type { Mailer } from '../mail/mailer.js';
 import { orderConfirmationEmail } from '../mail/templates.js';
 import type { OrderLinkCodec } from '../orders/identifiers.js';
@@ -24,10 +26,17 @@ export interface WorkerDeps {
   logger: Logger;
   links: OrderLinkCodec;
   webOrigin: string;
+  /** Couriers for queued bookings. Without it, courier jobs fail and retry. */
+  couriers?: CourierRegistry;
   now?: () => Date;
 }
 
-type Handler<T extends JobType> = (payload: JobPayloads[T]) => Promise<void>;
+interface JobMeta {
+  /** True on the last allowed try, so a handler can record a final failure. */
+  lastAttempt: boolean;
+}
+
+type Handler<T extends JobType> = (payload: JobPayloads[T], meta: JobMeta) => Promise<void>;
 
 interface ClaimedJob {
   id: string;
@@ -52,6 +61,10 @@ export class JobWorker {
     this.#now = deps.now ?? (() => new Date());
     this.#handlers = {
       'email.order_confirmation': (p) => this.#sendOrderConfirmation(p.orderId),
+      'courier.book': (p, meta) => {
+        if (!deps.couriers) return Promise.reject(new Error('No couriers configured'));
+        return retryBookingJob(deps.prisma, deps.couriers, p.shipmentId, meta.lastAttempt);
+      },
     };
   }
 
@@ -75,7 +88,9 @@ export class JobWorker {
       try {
         const handler = this.#handlers[job.type as JobType] as Handler<JobType> | undefined;
         if (!handler) throw new Error(`No handler for job type ${job.type}`);
-        await handler(job.payload as JobPayloads[JobType]);
+        await handler(job.payload as JobPayloads[JobType], {
+          lastAttempt: job.attempts >= job.maxAttempts,
+        });
         await prisma.job.update({
           where: { id: job.id },
           data: { completedAt: this.#now(), lockedAt: null, lockedBy: null, lastError: null },

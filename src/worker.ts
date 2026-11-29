@@ -3,7 +3,7 @@
  * orders (A-19) and housekeeping. Run one or more next to the API (`npm run worker`), or set
  * RUN_WORKER_IN_API=true to run it inside the API process instead.
  */
-import { createMailer } from './bootstrap.js';
+import { createCouriers, createMailer } from './bootstrap.js';
 import { loadEnv } from './config/env.js';
 import { createLogger } from './lib/logger.js';
 import { createPrisma } from './lib/prisma.js';
@@ -20,6 +20,7 @@ function main(): void {
     logger,
     links: new OrderLinkCodec(env.AUTH_SECRET),
     webOrigin: env.WEB_ORIGIN,
+    couriers: createCouriers(env),
   });
   worker.start();
 

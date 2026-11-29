@@ -758,6 +758,39 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "shipment": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "carrier": {
+                              "type": "string"
+                            },
+                            "trackingCode": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "trackingStatus": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "carrier",
+                            "trackingCode",
+                            "trackingStatus"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "timeline": {
                       "type": "array",
                       "items": {
@@ -804,6 +837,7 @@
                     "deliveryFee",
                     "discountTotal",
                     "total",
+                    "shipment",
                     "timeline"
                   ],
                   "additionalProperties": false
@@ -7338,6 +7372,82 @@
         }
       }
     },
+    "/admin/couriers": {
+      "get": {
+        "summary": "Couriers that can be booked. Only the test courier exists until one is set up (Q-03).",
+        "tags": [
+          "admin-shipping"
+        ],
+        "x-access": {
+          "kind": "staff",
+          "permissions": [
+            "ORDERS_VIEW"
+          ]
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "provider": {
+                            "type": "string",
+                            "enum": [
+                              "MOCK",
+                              "PATHAO",
+                              "STEADFAST",
+                              "REDX"
+                            ]
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "canSimulate": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "provider",
+                          "label",
+                          "canSimulate"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ]
+      }
+    },
     "/admin/customers": {
       "get": {
         "summary": "Customers, most recently active first. Search by name, or by phone or email with full access.",
@@ -9476,6 +9586,115 @@
                         "additionalProperties": false
                       }
                     },
+                    "shipments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "courier": {
+                            "type": "string",
+                            "enum": [
+                              "MOCK",
+                              "PATHAO",
+                              "STEADFAST",
+                              "REDX",
+                              "MANUAL"
+                            ]
+                          },
+                          "carrier": {
+                            "type": "string"
+                          },
+                          "bookingStatus": {
+                            "type": "string",
+                            "enum": [
+                              "NOT_BOOKED",
+                              "QUEUED",
+                              "BOOKED",
+                              "FAILED",
+                              "CANCELLED"
+                            ]
+                          },
+                          "consignmentId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "trackingCode": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "trackingStatus": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "rawStatus": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "codAmount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "bookedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "lastSyncedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "courier",
+                          "carrier",
+                          "bookingStatus",
+                          "consignmentId",
+                          "trackingCode",
+                          "trackingStatus",
+                          "rawStatus",
+                          "codAmount",
+                          "bookedAt",
+                          "lastSyncedAt",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "timeline": {
                       "type": "array",
                       "items": {
@@ -9543,6 +9762,7 @@
                     "createdBy",
                     "cancelReason",
                     "refunds",
+                    "shipments",
                     "timeline"
                   ],
                   "additionalProperties": false
@@ -9928,6 +10148,115 @@
                         "additionalProperties": false
                       }
                     },
+                    "shipments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "courier": {
+                            "type": "string",
+                            "enum": [
+                              "MOCK",
+                              "PATHAO",
+                              "STEADFAST",
+                              "REDX",
+                              "MANUAL"
+                            ]
+                          },
+                          "carrier": {
+                            "type": "string"
+                          },
+                          "bookingStatus": {
+                            "type": "string",
+                            "enum": [
+                              "NOT_BOOKED",
+                              "QUEUED",
+                              "BOOKED",
+                              "FAILED",
+                              "CANCELLED"
+                            ]
+                          },
+                          "consignmentId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "trackingCode": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "trackingStatus": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "rawStatus": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "codAmount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "bookedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "lastSyncedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "courier",
+                          "carrier",
+                          "bookingStatus",
+                          "consignmentId",
+                          "trackingCode",
+                          "trackingStatus",
+                          "rawStatus",
+                          "codAmount",
+                          "bookedAt",
+                          "lastSyncedAt",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "timeline": {
                       "type": "array",
                       "items": {
@@ -9995,6 +10324,7 @@
                     "createdBy",
                     "cancelReason",
                     "refunds",
+                    "shipments",
                     "timeline"
                   ],
                   "additionalProperties": false
@@ -10382,6 +10712,115 @@
                         "additionalProperties": false
                       }
                     },
+                    "shipments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "courier": {
+                            "type": "string",
+                            "enum": [
+                              "MOCK",
+                              "PATHAO",
+                              "STEADFAST",
+                              "REDX",
+                              "MANUAL"
+                            ]
+                          },
+                          "carrier": {
+                            "type": "string"
+                          },
+                          "bookingStatus": {
+                            "type": "string",
+                            "enum": [
+                              "NOT_BOOKED",
+                              "QUEUED",
+                              "BOOKED",
+                              "FAILED",
+                              "CANCELLED"
+                            ]
+                          },
+                          "consignmentId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "trackingCode": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "trackingStatus": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "rawStatus": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "codAmount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "bookedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "lastSyncedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "courier",
+                          "carrier",
+                          "bookingStatus",
+                          "consignmentId",
+                          "trackingCode",
+                          "trackingStatus",
+                          "rawStatus",
+                          "codAmount",
+                          "bookedAt",
+                          "lastSyncedAt",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "timeline": {
                       "type": "array",
                       "items": {
@@ -10449,6 +10888,7 @@
                     "createdBy",
                     "cancelReason",
                     "refunds",
+                    "shipments",
                     "timeline"
                   ],
                   "additionalProperties": false
@@ -10867,6 +11307,115 @@
                         "additionalProperties": false
                       }
                     },
+                    "shipments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "courier": {
+                            "type": "string",
+                            "enum": [
+                              "MOCK",
+                              "PATHAO",
+                              "STEADFAST",
+                              "REDX",
+                              "MANUAL"
+                            ]
+                          },
+                          "carrier": {
+                            "type": "string"
+                          },
+                          "bookingStatus": {
+                            "type": "string",
+                            "enum": [
+                              "NOT_BOOKED",
+                              "QUEUED",
+                              "BOOKED",
+                              "FAILED",
+                              "CANCELLED"
+                            ]
+                          },
+                          "consignmentId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "trackingCode": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "trackingStatus": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "rawStatus": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "codAmount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "bookedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "lastSyncedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "courier",
+                          "carrier",
+                          "bookingStatus",
+                          "consignmentId",
+                          "trackingCode",
+                          "trackingStatus",
+                          "rawStatus",
+                          "codAmount",
+                          "bookedAt",
+                          "lastSyncedAt",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "timeline": {
                       "type": "array",
                       "items": {
@@ -10934,6 +11483,7 @@
                     "createdBy",
                     "cancelReason",
                     "refunds",
+                    "shipments",
                     "timeline"
                   ],
                   "additionalProperties": false
@@ -11001,6 +11551,191 @@
                   "amount",
                   "reason",
                   "method"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/orders/{id}/shipments": {
+      "post": {
+        "summary": "Book the parcel with a courier (FR-12). If the courier cannot be reached the booking is queued and retried; queued is then true.",
+        "tags": [
+          "admin-shipping"
+        ],
+        "x-access": {
+          "kind": "staff",
+          "permissions": [
+            "ORDERS_UPDATE",
+            "COURIERS_MANAGE"
+          ]
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "queued": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "queued"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminSession": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "courier": {
+                    "type": "string",
+                    "enum": [
+                      "MOCK",
+                      "PATHAO",
+                      "STEADFAST",
+                      "REDX"
+                    ]
+                  }
+                },
+                "required": [
+                  "courier"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/orders/{id}/shipments/manual": {
+      "post": {
+        "summary": "Enter a tracking id by hand (the fallback when the courier API is down or another courier is used). Cancels queued bookings; marks the order shipped unless markShipped is false.",
+        "tags": [
+          "admin-shipping"
+        ],
+        "x-access": {
+          "kind": "staff",
+          "permissions": [
+            "ORDERS_UPDATE",
+            "COURIERS_MANAGE"
+          ]
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminSession": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "carrierName": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 60
+                  },
+                  "trackingCode": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 60
+                  },
+                  "markShipped": {
+                    "default": true,
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "carrierName",
+                  "trackingCode"
                 ],
                 "additionalProperties": false
               }
@@ -11357,6 +12092,115 @@
                         "additionalProperties": false
                       }
                     },
+                    "shipments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "courier": {
+                            "type": "string",
+                            "enum": [
+                              "MOCK",
+                              "PATHAO",
+                              "STEADFAST",
+                              "REDX",
+                              "MANUAL"
+                            ]
+                          },
+                          "carrier": {
+                            "type": "string"
+                          },
+                          "bookingStatus": {
+                            "type": "string",
+                            "enum": [
+                              "NOT_BOOKED",
+                              "QUEUED",
+                              "BOOKED",
+                              "FAILED",
+                              "CANCELLED"
+                            ]
+                          },
+                          "consignmentId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "trackingCode": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "trackingStatus": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "rawStatus": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "codAmount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "bookedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "lastSyncedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "courier",
+                          "carrier",
+                          "bookingStatus",
+                          "consignmentId",
+                          "trackingCode",
+                          "trackingStatus",
+                          "rawStatus",
+                          "codAmount",
+                          "bookedAt",
+                          "lastSyncedAt",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "timeline": {
                       "type": "array",
                       "items": {
@@ -11424,6 +12268,7 @@
                     "createdBy",
                     "cancelReason",
                     "refunds",
+                    "shipments",
                     "timeline"
                   ],
                   "additionalProperties": false
@@ -12291,6 +13136,104 @@
                 "required": [
                   "rules",
                   "freeDeliveryThreshold"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/shipments/{id}/mock-event": {
+      "post": {
+        "summary": "Test courier only: apply a courier status update to this shipment as if its webhook had arrived.",
+        "tags": [
+          "admin-shipping"
+        ],
+        "x-access": {
+          "kind": "staff",
+          "permissions": [
+            "ORDERS_UPDATE",
+            "COURIERS_MANAGE"
+          ]
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "processed",
+                        "duplicate",
+                        "ignored"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "outcome"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminSession": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "BOOKED",
+                      "PICKED_UP",
+                      "IN_TRANSIT",
+                      "OUT_FOR_DELIVERY",
+                      "DELIVERED",
+                      "DELIVERY_FAILED",
+                      "RETURNED",
+                      "CANCELLED"
+                    ]
+                  }
+                },
+                "required": [
+                  "status"
                 ],
                 "additionalProperties": false
               }
@@ -15302,6 +16245,39 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "shipment": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "carrier": {
+                              "type": "string"
+                            },
+                            "trackingCode": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "trackingStatus": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "carrier",
+                            "trackingCode",
+                            "trackingStatus"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "timeline": {
                       "type": "array",
                       "items": {
@@ -15348,6 +16324,7 @@
                     "deliveryFee",
                     "discountTotal",
                     "total",
+                    "shipment",
                     "timeline"
                   ],
                   "additionalProperties": false
@@ -15581,6 +16558,71 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            }
+          }
+        }
+      }
+    },
+    "/webhooks/courier/{provider}": {
+      "post": {
+        "summary": "Status updates from a courier. Verified by signature, stored once per event id and processed once; repeats are answered 200 and change nothing.",
+        "tags": [
+          "webhooks"
+        ],
+        "x-access": {
+          "kind": "public"
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "processed",
+                        "duplicate",
+                        "ignored"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "outcome"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {}
             }
           }
         }

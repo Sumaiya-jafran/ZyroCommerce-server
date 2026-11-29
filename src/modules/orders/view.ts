@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { formatBdMobile } from '../../domain/phone.js';
 import type { Prisma } from '../../generated/prisma/client.js';
+import { shipmentCarrier } from '../courier/labels.js';
 
 const OrderStatus = z.enum([
   'PENDING',
@@ -56,6 +57,14 @@ export const OrderViewSchema = z.object({
   deliveryFee: z.number().int(),
   discountTotal: z.number().int(),
   total: z.number().int(),
+  /** The parcel's courier and tracking code once it is booked; null before that. */
+  shipment: z
+    .object({
+      carrier: z.string(),
+      trackingCode: z.string().nullable(),
+      trackingStatus: z.string().nullable(),
+    })
+    .nullable(),
   /** Status changes, oldest first. Who made them is not shown to customers. */
   timeline: z.array(z.object({ status: OrderStatus, at: z.iso.datetime() })),
 });
@@ -65,6 +74,11 @@ export type OrderView = z.input<typeof OrderViewSchema>;
 export const orderViewInclude = {
   items: { orderBy: { id: 'asc' as const } },
   statusEvents: { orderBy: { createdAt: 'asc' as const } },
+  shipments: {
+    where: { bookingStatus: 'BOOKED' as const },
+    orderBy: { bookedAt: 'desc' as const },
+    take: 1,
+  },
 } satisfies Prisma.OrderInclude;
 
 type OrderWithView = Prisma.OrderGetPayload<{ include: typeof orderViewInclude }>;
@@ -104,6 +118,13 @@ export function toOrderView(order: OrderWithView): OrderView {
     deliveryFee: order.deliveryFee,
     discountTotal: order.discountTotal,
     total: order.total,
+    shipment: order.shipments[0]
+      ? {
+          carrier: shipmentCarrier(order.shipments[0]),
+          trackingCode: order.shipments[0].trackingCode,
+          trackingStatus: order.shipments[0].trackingStatus,
+        }
+      : null,
     timeline: order.statusEvents.map((e) => ({
       status: e.toStatus,
       at: e.createdAt.toISOString(),

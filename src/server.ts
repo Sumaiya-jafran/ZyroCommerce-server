@@ -1,5 +1,5 @@
 import { createApp } from './app.js';
-import { createAuth, createMailer, createRateLimiter } from './bootstrap.js';
+import { createAuth, createCouriers, createMailer, createRateLimiter } from './bootstrap.js';
 import { loadEnv } from './config/env.js';
 import { createLogger } from './lib/logger.js';
 import { createPrisma, isDatabaseUp } from './lib/prisma.js';
@@ -22,7 +22,9 @@ function main(): void {
     limiter: rateLimits.limiter,
   });
 
+  const couriers = createCouriers(env);
   const { app } = createApp({
+    couriers,
     env,
     logger,
     health: { version: VERSION, checkDatabase: () => isDatabaseUp(prisma) },
@@ -41,6 +43,7 @@ function main(): void {
         logger,
         links: new OrderLinkCodec(env.AUTH_SECRET),
         webOrigin: env.WEB_ORIGIN,
+        couriers,
       })
     : null;
   worker?.start();

@@ -23,11 +23,16 @@ describe('route security declarations', () => {
     }
   });
 
-  it('every state-changing route requires the CSRF token', () => {
+  it('every state-changing route requires the CSRF token (webhooks use signatures instead)', () => {
     const unprotected = routes
       .filter((r) => r.method !== 'get' && !r.csrf)
+      .filter((r) => !(r.path.startsWith('/webhooks/') && r.access.kind === 'public'))
       .map((r) => `${r.method} ${r.path}`);
     expect(unprotected).toEqual([]);
+    const webhooks = routes.filter((r) => r.path.startsWith('/webhooks/'));
+    expect(webhooks.map((r) => `${r.method} ${r.path}`)).toEqual([
+      'post /webhooks/courier/:provider',
+    ]);
   });
 
   it('every /admin route outside sign-in needs a staff session', () => {

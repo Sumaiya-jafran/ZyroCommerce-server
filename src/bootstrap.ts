@@ -1,3 +1,5 @@
+import { createHmac } from 'node:crypto';
+
 import { createClient, type RedisClientType } from 'redis';
 
 import type { Env } from './config/env.js';
@@ -6,6 +8,8 @@ import type { PrismaClient } from './lib/prisma.js';
 import { MemoryRateLimitStore, RateLimiter, RedisRateLimitStore } from './lib/rate-limit.js';
 import { GoogleOAuthClient } from './modules/auth/google.js';
 import { createAuthServices, type AuthServices } from './modules/auth/services.js';
+import type { CourierAdapter, CourierRegistry } from './modules/courier/adapter.js';
+import { MockCourier } from './modules/courier/mock.js';
 import { MemoryMailer, ResendMailer, SmtpMailer, type Mailer } from './modules/mail/mailer.js';
 
 export function createMailer(env: Env): Mailer {
@@ -81,4 +85,20 @@ export function createAuth(
       secureCookies: env.NODE_ENV === 'production',
     },
   });
+}
+
+/**
+ * The couriers this shop can book. Only the test courier exists until a real courier is chosen
+ * and its credentials are supplied (Q-03, A-20); no live courier API is ever called without them.
+ */
+export function createCouriers(env: Env): CourierRegistry {
+  const adapters: CourierAdapter[] = [];
+  const mockOn = env.COURIER_MOCK ?? env.NODE_ENV !== 'production';
+  if (mockOn && env.NODE_ENV !== 'production') {
+    const secret =
+      env.COURIER_MOCK_WEBHOOK_SECRET ??
+      createHmac('sha256', env.AUTH_SECRET).update('mock-courier-webhook').digest('hex');
+    adapters.push(new MockCourier(secret));
+  }
+  return new Map(adapters.map((a) => [a.provider, a]));
 }

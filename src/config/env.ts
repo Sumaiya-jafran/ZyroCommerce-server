@@ -38,6 +38,16 @@ const EnvSchema = z
       .enum(['true', 'false'])
       .default('false')
       .transform((v) => v === 'true'),
+    /**
+     * The test courier (A-20): bookings stay inside this app and staff can act out courier updates.
+     * Default on outside production; it cannot be switched on in production.
+     */
+    COURIER_MOCK: z
+      .enum(['true', 'false'])
+      .optional()
+      .transform((v) => (v === undefined ? undefined : v === 'true')),
+    /** Shared secret for the test courier's signed webhooks. Defaults to one derived from AUTH_SECRET. */
+    COURIER_MOCK_WEBHOOK_SECRET: z.string().min(32).optional(),
     SMTP_URL: z.url({ protocol: /^smtps?$/ }).default('smtp://localhost:1025'),
     RESEND_API_KEY: z.string().min(1).optional(),
     /** Origins allowed to call the API with credentials, comma-separated. */
@@ -70,6 +80,13 @@ const EnvSchema = z
         code: 'custom',
         path: ['AUTH_SECRET'],
         message: 'replace the example value in production',
+      });
+    }
+    if (env.COURIER_MOCK === true) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['COURIER_MOCK'],
+        message: 'the test courier cannot run in production',
       });
     }
     if (env.MAIL_DRIVER === 'memory') {

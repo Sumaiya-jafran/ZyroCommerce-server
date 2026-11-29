@@ -9,6 +9,7 @@ import { MemoryRateLimitStore, RateLimiter } from '../../src/lib/rate-limit.js';
 import type { GoogleOAuth, GoogleProfile } from '../../src/modules/auth/google.js';
 import { hashPassword } from '../../src/modules/auth/password.js';
 import { createAuthServices } from '../../src/modules/auth/services.js';
+import { MockCourier } from '../../src/modules/courier/mock.js';
 import { JobWorker } from '../../src/modules/jobs/worker.js';
 import { MemoryMailer } from '../../src/modules/mail/mailer.js';
 import { OrderLinkCodec } from '../../src/modules/orders/identifiers.js';
@@ -19,6 +20,7 @@ import { prisma } from './db.js';
 import { captureLogger } from './log-capture.js';
 
 export const WEB_ORIGIN = 'http://localhost:3000';
+export const MOCK_COURIER_SECRET = 'mock-courier-test-secret-0123456789abcdef';
 export const TEST_SECRET = 'test-secret-that-is-at-least-32-characters-long';
 export const API_URL = 'http://localhost:4000';
 
@@ -82,6 +84,8 @@ export interface AuthTestApp {
   clock: TestClock;
   google: FakeGoogle;
   lines: () => string[];
+  /** The test courier; set `down` to act out an outage. Webhook secret: MOCK_COURIER_SECRET. */
+  courier: MockCourier;
   /** A job worker sharing this app's mailer and secrets. */
   worker: JobWorker;
 }
@@ -110,7 +114,10 @@ export function buildAuthApp(
     },
     now: clock.now,
   });
+  const courier = new MockCourier(MOCK_COURIER_SECRET);
+  const couriers = new Map([[courier.provider, courier]] as const);
   const { app, registry } = createApp({
+    couriers,
     env: { CORS_ORIGINS: [WEB_ORIGIN], TRUST_PROXY_HOPS: 0, JSON_BODY_LIMIT: '100kb' },
     logger: capture.logger,
     health: { version: 'test', checkDatabase: () => Promise.resolve(true) },
@@ -125,9 +132,10 @@ export function buildAuthApp(
     logger: capture.logger,
     links: new OrderLinkCodec(TEST_SECRET),
     webOrigin: WEB_ORIGIN,
+    couriers,
     // Real time: jobs get their run time from the database clock, not the test clock.
   });
-  return { app, registry, mailer, clock, google, lines: capture.lines, worker };
+  return { app, registry, mailer, clock, google, lines: capture.lines, worker, courier };
 }
 
 /** A cookie-keeping client that sends the CSRF header like the storefront does. */

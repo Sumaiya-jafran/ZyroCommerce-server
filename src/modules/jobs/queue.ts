@@ -5,11 +5,12 @@
  */
 import type { PrismaClient, Tx } from '../../lib/prisma.js';
 
-export const JOB_TYPES = ['email.order_confirmation'] as const;
+export const JOB_TYPES = ['email.order_confirmation', 'courier.book'] as const;
 export type JobType = (typeof JOB_TYPES)[number];
 
 export interface JobPayloads {
   'email.order_confirmation': { orderId: string };
+  'courier.book': { shipmentId: string };
 }
 
 export async function enqueueJob<T extends JobType>(
