@@ -17,18 +17,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      DATABASE_URL: postgresql://zyro:zyro_ci@localhost:5432/zyrocommerce
+      # Integration tests empty this database between tests; its name must end in _test.
+      TEST_DATABASE_URL: postgresql://zyro:zyro_ci@localhost:5432/zyrocommerce_test
+      DATABASE_URL: postgresql://zyro:zyro_ci@localhost:5432/zyrocommerce_test
     services:
       postgres:
         image: postgres:16-alpine
         env:
           POSTGRES_USER: zyro
           POSTGRES_PASSWORD: zyro_ci
-          POSTGRES_DB: zyrocommerce
+          POSTGRES_DB: zyrocommerce_test
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U zyro -d zyrocommerce"
+          --health-cmd "pg_isready -U zyro -d zyrocommerce_test"
           --health-interval 5s --health-timeout 3s --health-retries 10
     steps:
       - uses: actions/checkout@v4
@@ -40,7 +42,10 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm run typecheck
-      - run: npx prisma migrate deploy
+      - name: Migrations apply cleanly and match the schema
+        run: |
+          npx prisma migrate deploy
+          npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
       - run: npm test
       - run: npm run build
       - name: Dependency audit

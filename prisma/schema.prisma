@@ -1,13 +1,726 @@
 // ZyroCommerce database schema.
-// Models arrive in Milestone 1 (see docs/decisions.md). Money is stored as Int in paisa.
+// Money is Int in paisa (BDT). IDs are UUIDv7 (time-ordered, not guessable from order counts).
+// Constraints Prisma cannot express (CHECKs, partial unique index, append-only triggers, trigram
+// indexes) live in the SQL of migration 20261129132304_init. See docs/decisions.md.
 
 generator client {
   provider            = "prisma-client"
   output              = "../src/generated/prisma"
   moduleFormat        = "esm"
   importFileExtension = "js"
+  previewFeatures     = ["postgresqlExtensions"]
 }
 
 datasource db {
-  provider = "postgresql"
+  provider   = "postgresql"
+  extensions = [citext, pg_trgm]
+}
+
+// ---------- Identity, auth, permissions ----------
+
+enum UserRole {
+  CUSTOMER
+  STAFF
+  ADMIN
+}
+
+enum StaffPreset {
+  ORDER_STAFF
+  INVENTORY_STAFF
+}
+
+/// One row per permission per staff account (PRD StaffPermission). Admin implies all.
+enum Permission {
+  PRODUCTS_MANAGE
+  STOCK_MANAGE
+  ORDERS_VIEW
+  ORDERS_UPDATE
+  ORDERS_CREATE_MANUAL
+  CUSTOMERS_VIEW_FULL
+  CUSTOMERS_VIEW_LIMITED // meaning of "Limited" is open question Q-06
+  COURIERS_MANAGE
+  REPORTS_FULL
+  REPORTS_LIMITED // meaning of "Limited" is open question Q-06
+  REFUNDS_MANAGE // PRD requires a "matching permission" but the matrix has no row: Q-21
+  STAFF_MANAGE
+  SETTINGS_MANAGE
+}
+
+enum SessionKind {
+  CUSTOMER
+  ADMIN // admin and staff; shorter idle and absolute lifetimes
+}
+
+model User {
+  id              String       @id @default(uuid(7)) @db.Uuid
+  name            String
+  email           String?      @unique @db.Citext
+  emailVerifiedAt DateTime?
+  googleId        String?      @unique
+  phone           String? // E.164, normalised; Q-14
+  role            UserRole     @default(CUSTOMER)
+  passwordHash    String? // argon2id; staff and admin only (Q-04, Q-05)
+  staffPreset     StaffPreset?
+  isActive        Boolean      @default(true)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  sessions       Session[]
+  passwordResets PasswordReset[]
+  permissions    StaffPermission[] @relation("permissionHolder")
+  grantedPerms   StaffPermission[] @relation("permissionGranter")
+  addresses      Address[]
+  orders         Order[]           @relation("orderUser")
+  customer       Customer?
+  cart           Cart?
+}
+
+model Session {
+  id               String      @id @default(uuid(7)) @db.Uuid
+  userId           String      @db.Uuid
+  kind             SessionKind
+  refreshTokenHash String      @unique // SHA-256 of the opaque refresh token
+  familyId         String      @db.Uuid // rotation family; reuse of an old token revokes the family
+  userAgent        String?
+  lastUsedAt       DateTime    @default(now())
+  idleExpiresAt    DateTime
+  expiresAt        DateTime // absolute lifetime
+  revokedAt        DateTime?
+  revokedReason    String?
+  createdAt        DateTime    @default(now())
+  user             User        @relation(fields: [userId], references: [id])
+
+  @@index([userId, revokedAt])
+  @@index([familyId])
+}
+
+model MagicLinkToken {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  email     String    @db.Citext
+  tokenHash String    @unique
+  expiresAt DateTime // 15 min proposed
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([email, createdAt])
+}
+
+model PasswordReset {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime // <= 30 min (PRD)
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id])
+}
+
+model StaffPermission {
+  id          String     @id @default(uuid(7)) @db.Uuid
+  userId      String     @db.Uuid
+  permission  Permission
+  grantedById String     @db.Uuid
+  grantedAt   DateTime   @default(now())
+  user        User       @relation("permissionHolder", fields: [userId], references: [id])
+  grantedBy   User       @relation("permissionGranter", fields: [grantedById], references: [id])
+
+  @@unique([userId, permission])
+}
+
+// ---------- Customers, fraud ----------
+
+/// One row per real-world customer, keyed by normalised phone, so guests appear in the admin list.
+/// Orders keep their own snapshot; this is for history, notes, blocking and risk only.
+model Customer {
+  id            String         @id @default(uuid(7)) @db.Uuid
+  phone         String         @unique
+  name          String
+  email         String?        @db.Citext
+  userId        String?        @unique @db.Uuid
+  blockedAt     DateTime?
+  blockedReason String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  user          User?          @relation(fields: [userId], references: [id])
+  orders        Order[]
+  notes         CustomerNote[]
+}
+
+model CustomerNote {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  customerId String   @db.Uuid
+  body       String
+  authorId   String   @db.Uuid
+  createdAt  DateTime @default(now())
+  customer   Customer @relation(fields: [customerId], references: [id])
+}
+
+enum BlockType {
+  PHONE
+  EMAIL
+}
+
+model BlockListEntry {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  type        BlockType
+  value       String // normalised phone or lower-cased email
+  reason      String
+  createdById String    @db.Uuid
+  createdAt   DateTime  @default(now())
+  removedAt   DateTime?
+  removedById String?   @db.Uuid
+
+  @@index([type, value])
+}
+
+// ---------- Locations (Bangladesh) ----------
+
+model Division {
+  id        Int        @id
+  name      String     @unique
+  districts District[]
+}
+
+model District {
+  id         Int            @id
+  name       String         @unique
+  divisionId Int
+  division   Division       @relation(fields: [divisionId], references: [id])
+  upazilas   Upazila[]
+  rules      DeliveryRule[]
+}
+
+model Upazila {
+  id         Int      @id
+  name       String
+  districtId Int
+  district   District @relation(fields: [districtId], references: [id])
+
+  @@unique([districtId, name])
+}
+
+model Address {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  userId        String   @db.Uuid
+  label         String?
+  recipientName String
+  phone         String
+  division      String
+  district      String
+  upazila       String
+  line          String
+  isDefault     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  user          User     @relation(fields: [userId], references: [id])
+}
+
+// ---------- Catalogue ----------
+
+enum ProductStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model Category {
+  id        String     @id @default(uuid(7)) @db.Uuid
+  name      String
+  slug      String     @unique
+  parentId  String?    @db.Uuid
+  sortOrder Int        @default(0)
+  parent    Category?  @relation("categoryTree", fields: [parentId], references: [id])
+  children  Category[] @relation("categoryTree")
+  products  Product[]
+}
+
+/// PRD has league and brand as Product fields and filters by team; lookup tables keep filters clean.
+model League {
+  id       String    @id @default(uuid(7)) @db.Uuid
+  name     String    @unique
+  slug     String    @unique
+  teams    Team[]
+  products Product[]
+}
+
+model Team {
+  id       String    @id @default(uuid(7)) @db.Uuid
+  name     String
+  slug     String    @unique
+  leagueId String?   @db.Uuid
+  league   League?   @relation(fields: [leagueId], references: [id])
+  products Product[]
+
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "Team_name_trgm")
+}
+
+model Brand {
+  id       String    @id @default(uuid(7)) @db.Uuid
+  name     String    @unique
+  slug     String    @unique
+  products Product[]
+}
+
+model SizeChart {
+  id       String    @id @default(uuid(7)) @db.Uuid
+  name     String
+  unit     String // "cm" | "in"
+  rows     Json // [{ size: "M", chest: 100, length: 72 }, ...] validated by zod
+  products Product[]
+}
+
+model Product {
+  id              String           @id @default(uuid(7)) @db.Uuid
+  name            String
+  slug            String           @unique
+  description     String
+  categoryId      String           @db.Uuid
+  leagueId        String?          @db.Uuid
+  teamId          String?          @db.Uuid
+  brandId         String?          @db.Uuid
+  sizeChartId     String?          @db.Uuid
+  status          ProductStatus    @default(DRAFT)
+  originalPrice   Int // paisa
+  salePrice       Int? // paisa; price model is open question Q-22
+  popularityScore Int              @default(0) // units sold in last 30 days, refreshed by the worker
+  seoTitle        String?
+  seoDescription  String?
+  publishedAt     DateTime?
+  archivedAt      DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  category        Category         @relation(fields: [categoryId], references: [id])
+  league          League?          @relation(fields: [leagueId], references: [id])
+  team            Team?            @relation(fields: [teamId], references: [id])
+  brand           Brand?           @relation(fields: [brandId], references: [id])
+  sizeChart       SizeChart?       @relation(fields: [sizeChartId], references: [id])
+  images          ProductImage[]
+  variants        ProductVariant[]
+
+  @@index([status, categoryId])
+  @@index([status, popularityScore])
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "Product_name_trgm")
+}
+
+model ProductImage {
+  id        String  @id @default(uuid(7)) @db.Uuid
+  productId String  @db.Uuid
+  url       String
+  altText   String
+  sortOrder Int
+  isPrimary Boolean @default(false) // one primary per product: partial unique index in SQL
+  width     Int
+  height    Int
+  product   Product @relation(fields: [productId], references: [id])
+}
+
+model ProductVariant {
+  id                String              @id @default(uuid(7)) @db.Uuid
+  productId         String              @db.Uuid
+  size              String
+  colour            String
+  sku               String              @unique
+  price             Int? // per-variant override in paisa; null = product price (Q-22)
+  stockQty          Int                 @default(0) // sellable; CHECK (stock_qty >= 0)
+  quarantineQty     Int                 @default(0) // returned, awaiting inspection; CHECK (>= 0)
+  lowStockThreshold Int? // null = shop default from Settings
+  isActive          Boolean             @default(true)
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  product           Product             @relation(fields: [productId], references: [id])
+  reservations      StockReservation[]
+  movements         InventoryMovement[]
+  cartItems         CartItem[]
+
+  @@unique([productId, size, colour])
+}
+
+// ---------- Cart ----------
+
+model Cart {
+  id             String     @id @default(uuid(7)) @db.Uuid
+  userId         String?    @unique @db.Uuid
+  guestTokenHash String?    @unique
+  expiresAt      DateTime
+  updatedAt      DateTime   @updatedAt
+  user           User?      @relation(fields: [userId], references: [id])
+  items          CartItem[]
+}
+
+model CartItem {
+  id        String         @id @default(uuid(7)) @db.Uuid
+  cartId    String         @db.Uuid
+  variantId String         @db.Uuid
+  qty       Int // CHECK (qty > 0)
+  cart      Cart           @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  variant   ProductVariant @relation(fields: [variantId], references: [id])
+
+  @@unique([cartId, variantId])
+}
+
+// ---------- Inventory ----------
+
+enum ReservationStatus {
+  ACTIVE
+  CONSUMED // order shipped; stock has left the building
+  RELEASED // order cancelled
+  EXPIRED // reservation window passed
+}
+
+model StockReservation {
+  id         String            @id @default(uuid(7)) @db.Uuid
+  variantId  String            @db.Uuid
+  orderId    String            @db.Uuid
+  qty        Int // CHECK (qty > 0)
+  status     ReservationStatus @default(ACTIVE)
+  expiresAt  DateTime? // null for COD after confirmation
+  createdAt  DateTime          @default(now())
+  resolvedAt DateTime?
+  variant    ProductVariant    @relation(fields: [variantId], references: [id])
+  order      Order             @relation(fields: [orderId], references: [id])
+
+  @@unique([orderId, variantId])
+  @@index([status, expiresAt])
+}
+
+enum StockBucket {
+  SELLABLE
+  QUARANTINE
+}
+
+enum MovementReason {
+  INITIAL_STOCK
+  RESTOCK
+  ADJUSTMENT_UP
+  ADJUSTMENT_DOWN
+  DAMAGE
+  LOSS
+  RESERVED
+  RESERVATION_RELEASED
+  RESERVATION_EXPIRED
+  RETURN_RECEIVED // into QUARANTINE
+  RETURN_RESTOCKED // QUARANTINE -> SELLABLE after admin confirms condition
+  RETURN_WRITTEN_OFF // QUARANTINE -> gone
+}
+
+/// Append-only. Written in the same transaction as every stock change.
+model InventoryMovement {
+  id        String         @id @default(uuid(7)) @db.Uuid
+  variantId String         @db.Uuid
+  bucket    StockBucket
+  qtyChange Int // signed
+  qtyAfter  Int // bucket level after the change, for reconciliation
+  reason    MovementReason
+  note      String? // required for manual adjustments (FR-14)
+  actorId   String?        @db.Uuid // null = system
+  orderId   String?        @db.Uuid
+  createdAt DateTime       @default(now())
+  variant   ProductVariant @relation(fields: [variantId], references: [id])
+
+  @@index([variantId, createdAt])
+}
+
+// ---------- Orders and payments ----------
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  RETURNED
+  FAILED
+  ON_HOLD
+}
+
+/// Stored on Order and changed only by the payment state machine (Q-12).
+enum PaymentStatus {
+  UNPAID
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+enum PaymentMethod {
+  COD
+  ONLINE // placeholder for the later gateway; disabled in Settings
+}
+
+enum OrderChannel {
+  STOREFRONT
+  MANUAL_PHONE
+  MANUAL_WALK_IN
+}
+
+enum ActorType {
+  SYSTEM
+  CUSTOMER
+  STAFF
+  COURIER
+  GATEWAY
+}
+
+model Order {
+  id              String        @id @default(uuid(7)) @db.Uuid
+  orderNumber     String        @unique // e.g. ZC-7K3F9QX2, random Crockford base32 (Q-18)
+  lookupTokenHash String        @unique // secure link in confirmation message
+  channel         OrderChannel  @default(STOREFRONT)
+  userId          String?       @db.Uuid
+  customerId      String        @db.Uuid
+  status          OrderStatus   @default(PENDING)
+  holdFromStatus  OrderStatus? // where ON_HOLD returns to
+  paymentStatus   PaymentStatus @default(UNPAID)
+  paymentMethod   PaymentMethod @default(COD)
+
+  // Customer snapshot: never read from User / Address / Customer for display
+  customerName         String
+  customerPhone        String
+  customerEmail        String?
+  division             String
+  district             String
+  upazila              String
+  addressLine          String
+  deliveryInstructions String?
+
+  // Money in paisa; CHECK (total = subtotal + delivery_fee - discount_total), all >= 0
+  subtotal      Int
+  deliveryFee   Int
+  discountTotal Int    @default(0) // no coupons in MVP (A-07): always 0 for now
+  total         Int
+  currency      String @default("BDT")
+
+  riskScore          Int       @default(0)
+  riskReasons        Json? // ["NEW_PHONE", "HIGH_VALUE", ...]
+  needsPhoneConfirm  Boolean   @default(false)
+  phoneConfirmedAt   DateTime?
+  phoneConfirmedById String?   @db.Uuid
+
+  createdById  String?   @db.Uuid // staff, for manual orders
+  placedAt     DateTime  @default(now())
+  confirmedAt  DateTime?
+  shippedAt    DateTime?
+  deliveredAt  DateTime?
+  cancelledAt  DateTime?
+  cancelReason String?
+  updatedAt    DateTime  @updatedAt
+
+  user          User?                @relation("orderUser", fields: [userId], references: [id])
+  customer      Customer             @relation(fields: [customerId], references: [id])
+  items         OrderItem[]
+  statusEvents  OrderStatusEvent[]
+  paymentEvents PaymentStatusEvent[]
+  transactions  PaymentTransaction[]
+  reservations  StockReservation[]
+  shipments     Shipment[]
+
+  @@index([status, placedAt])
+  @@index([customerPhone])
+  @@index([needsPhoneConfirm, phoneConfirmedAt])
+}
+
+model OrderItem {
+  id                String  @id @default(uuid(7)) @db.Uuid
+  orderId           String  @db.Uuid
+  variantId         String? @db.Uuid // reference only; display uses the copies below
+  productName       String
+  productSlug       String
+  sku               String
+  size              String
+  colour            String
+  imageUrl          String?
+  originalUnitPrice Int
+  unitPrice         Int
+  discount          Int     @default(0)
+  qty               Int // CHECK (qty > 0)
+  printText         String? // Release 2 placeholder (Q-11)
+  printFee          Int     @default(0) // Release 2 placeholder
+  lineTotal         Int // CHECK (line_total = unit_price * qty + print_fee - discount)
+  order             Order   @relation(fields: [orderId], references: [id])
+}
+
+/// Append-only timelines (UPDATE/DELETE blocked by trigger).
+model OrderStatusEvent {
+  id         String       @id @default(uuid(7)) @db.Uuid
+  orderId    String       @db.Uuid
+  fromStatus OrderStatus?
+  toStatus   OrderStatus
+  actorType  ActorType
+  actorId    String?      @db.Uuid
+  note       String?
+  createdAt  DateTime     @default(now())
+  order      Order        @relation(fields: [orderId], references: [id])
+
+  @@index([orderId, createdAt])
+}
+
+model PaymentStatusEvent {
+  id            String         @id @default(uuid(7)) @db.Uuid
+  orderId       String         @db.Uuid
+  fromStatus    PaymentStatus?
+  toStatus      PaymentStatus
+  actorType     ActorType
+  actorId       String?        @db.Uuid
+  transactionId String?        @db.Uuid
+  createdAt     DateTime       @default(now())
+  order         Order          @relation(fields: [orderId], references: [id])
+}
+
+enum TransactionStatus {
+  INITIATED
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
+model PaymentTransaction {
+  id               String            @id @default(uuid(7)) @db.Uuid
+  orderId          String            @db.Uuid
+  method           PaymentMethod
+  provider         String // "cod" now; gateway id later
+  gatewayReference String?
+  amount           Int
+  status           TransactionStatus
+  receivedById     String?           @db.Uuid // COD: who recorded the cash
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  order            Order             @relation(fields: [orderId], references: [id])
+  refunds          Refund[]
+
+  @@unique([provider, gatewayReference])
+}
+
+model Refund {
+  id                   String             @id @default(uuid(7)) @db.Uuid
+  paymentTransactionId String             @db.Uuid
+  amount               Int // CHECK (amount > 0); sum <= transaction amount enforced in service + tx lock
+  reason               String
+  method               String // "cash", "bkash-manual", later gateway
+  gatewayReference     String?
+  actorId              String             @db.Uuid
+  createdAt            DateTime           @default(now())
+  transaction          PaymentTransaction @relation(fields: [paymentTransactionId], references: [id])
+}
+
+model IdempotencyKey {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  scope          String // "checkout", "manual-order"
+  key            String // client-generated UUID per checkout attempt
+  requestHash    String // same key + different body = 422
+  orderId        String?  @db.Uuid
+  responseStatus Int?
+  responseBody   Json?
+  createdAt      DateTime @default(now())
+  expiresAt      DateTime
+
+  @@unique([scope, key])
+}
+
+// ---------- Couriers and webhooks ----------
+
+enum CourierProvider {
+  MOCK
+  PATHAO
+  STEADFAST
+  REDX
+  MANUAL
+}
+
+enum BookingStatus {
+  NOT_BOOKED
+  QUEUED // courier outage: retried by worker, order processing continues
+  BOOKED
+  FAILED
+  CANCELLED
+}
+
+model Shipment {
+  id             String          @id @default(uuid(7)) @db.Uuid
+  orderId        String          @db.Uuid
+  courier        CourierProvider
+  consignmentId  String?
+  trackingCode   String?
+  bookingStatus  BookingStatus   @default(NOT_BOOKED)
+  trackingStatus String? // normalised: PICKED_UP, IN_TRANSIT, DELIVERED, RETURNED...
+  rawStatus      String? // provider's own value
+  codAmount      Int
+  bookedAt       DateTime?
+  lastSyncedAt   DateTime?
+  createdById    String?         @db.Uuid
+  createdAt      DateTime        @default(now())
+  order          Order           @relation(fields: [orderId], references: [id])
+
+  @@unique([courier, consignmentId])
+}
+
+model WebhookEvent {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  provider        String
+  externalEventId String
+  payloadHash     String
+  signatureValid  Boolean
+  receivedAt      DateTime  @default(now())
+  processedAt     DateTime?
+  attempts        Int       @default(0)
+  lastError       String?
+
+  @@unique([provider, externalEventId])
+}
+
+// ---------- Settings, jobs, audit ----------
+
+model DeliveryRule {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  districtId    Int? // null = default for all other districts
+  minOrderValue Int       @default(0) // paisa; rule applies at or above this subtotal
+  fee           Int // paisa
+  isActive      Boolean   @default(true)
+  district      District? @relation(fields: [districtId], references: [id])
+}
+
+/// Typed key/value settings, each value validated by a zod schema on read and write.
+/// Keys: shop.profile, delivery.freeThreshold, payments.methods, notifications, integrations.sandbox,
+/// inventory.codReservationPolicy, inventory.defaultLowStock, orders.qtyLimits, uploads.maxBytes, fraud.thresholds
+model Setting {
+  key         String   @id
+  value       Json
+  updatedById String?  @db.Uuid
+  updatedAt   DateTime @updatedAt
+}
+
+/// Postgres job queue / outbox (Q-23): courier booking, courier sync, webhook retry,
+/// reservation expiry, emails, nightly stock reconciliation. Claimed with FOR UPDATE SKIP LOCKED.
+model Job {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  type        String
+  payload     Json // ids only, never PII
+  runAt       DateTime  @default(now())
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(8)
+  lockedAt    DateTime?
+  lockedBy    String?
+  lastError   String?
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([completedAt, runAt])
+}
+
+/// Append-only (UPDATE/DELETE blocked by trigger). before/after hold changed fields with PII redacted.
+model AuditLog {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  actorType ActorType
+  actorId   String?   @db.Uuid
+  action    String // "product.price.update", "variant.stock.adjust", "order.status.change", "staff.permission.grant"
+  entity    String
+  entityId  String
+  before    Json?
+  after     Json?
+  requestId String?
+  createdAt DateTime  @default(now())
+
+  @@index([entity, entityId])
+  @@index([actorId, createdAt])
 }

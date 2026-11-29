@@ -4,7 +4,7 @@ The Express and TypeScript API for ZyroCommerce, a jersey shop with a storefront
 
 Requirements are in [`docs/PRD.md`](docs/PRD.md), which is the source of truth. Assumptions, open questions and deviations are in [`docs/decisions.md`](docs/decisions.md).
 
-> Status: Milestone 0 (foundations). Business modules arrive from Milestone 1.
+> Status: Milestone 1 (domain core: schema, state machines, pricing, inventory, audit, permissions). HTTP routes for these arrive from Milestone 2.
 
 ## Stack
 
@@ -56,18 +56,20 @@ npm run dev                   # http://localhost:4000, reloads on change
 
 ## Scripts
 
-| Script                            | What it does                                             |
-| --------------------------------- | -------------------------------------------------------- |
-| `npm run dev`                     | Start the API with reload, reading `.env` if present     |
-| `npm run build` / `npm start`     | Compile to `dist/` and run it                            |
-| `npm run lint`                    | ESLint (type-aware, strict), zero warnings allowed       |
-| `npm run format` / `format:check` | Prettier                                                 |
-| `npm run typecheck`               | `tsc --noEmit`                                           |
-| `npm test`                        | Vitest, unit and integration                             |
-| `npm run check`                   | Lint, typecheck and tests together                       |
-| `npm run openapi:generate`        | Regenerate `openapi/openapi.json` from the route schemas |
-| `npm run prisma:migrate`          | Create and apply a migration in development              |
-| `npm run prisma:deploy`           | Apply committed migrations (CI, staging, production)     |
+| Script                            | What it does                                                                    |
+| --------------------------------- | ------------------------------------------------------------------------------- |
+| `npm run dev`                     | Start the API with reload, reading `.env` if present                            |
+| `npm run build` / `npm start`     | Compile to `dist/` and run it                                                   |
+| `npm run lint`                    | ESLint (type-aware, strict), zero warnings allowed                              |
+| `npm run format` / `format:check` | Prettier                                                                        |
+| `npm run typecheck`               | `tsc --noEmit`                                                                  |
+| `npm test`                        | All tests: unit, HTTP, and database integration (needs PostgreSQL, see Testing) |
+| `npm run test:unit`               | Tests that need no database                                                     |
+| `npm run test:db`                 | Database integration tests only                                                 |
+| `npm run check`                   | Lint, typecheck and tests together                                              |
+| `npm run openapi:generate`        | Regenerate `openapi/openapi.json` from the route schemas                        |
+| `npm run prisma:migrate`          | Create and apply a migration in development                                     |
+| `npm run prisma:deploy`           | Apply committed migrations (CI, staging, production)                            |
 
 ## Environment variables
 
@@ -86,6 +88,27 @@ All variables are validated at start-up by [`src/config/env.ts`](src/config/env.
 
 Secrets live only in the environment. Commit `.env.example`, never `.env`.
 
+## Testing
+
+`npm test` runs two groups:
+
+- **unit**: pure domain logic (state machines, pricing, permissions, redaction) and the HTTP layer with Supertest. No database needed (`npm run test:unit`).
+- **db**: integration tests against a real PostgreSQL database, including concurrent checkouts racing for the last item (`npm run test:db`).
+
+The db tests apply migrations to `TEST_DATABASE_URL` and **empty that database between tests**. To protect real data they refuse to run unless the database name ends in `_test`. `docker compose up -d postgres` creates `zyrocommerce_test` on first start; the default URL matches it.
+
+## Domain rules and where they live
+
+| Rule                                                                                   | Code                                   | Database backstop                                                       |
+| -------------------------------------------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------- |
+| Order and payment status are separate state machines; allowed moves live in one module | `src/domain/status-machines.ts`        | Compare-and-set update on the current status                            |
+| Status changes write a timeline event, an audit entry (staff) and stock side effects   | `src/modules/orders/status-service.ts` | `OrderStatusEvent`, `PaymentStatusEvent` are append-only (trigger)      |
+| The server calculates every price, discount and delivery fee                           | `src/domain/pricing.ts`                | `Order` and `OrderItem` CHECK constraints on totals                     |
+| Stock per variant, never below zero, atomic reservation, released on cancel or expiry  | `src/modules/inventory/service.ts`     | `CHECK (stockQty >= 0)`; conditional `UPDATE ... WHERE stockQty >= qty` |
+| Every stock change writes an `InventoryMovement`; manual ones need a note              | `src/modules/inventory/service.ts`     | Append-only trigger; CHECK on note for manual reasons                   |
+| Admin changes write an `AuditLog` entry, with personal data redacted                   | `src/modules/audit/service.ts`         | Append-only trigger                                                     |
+| Staff permissions: presets, per-account toggles, admin has all                         | `src/domain/permissions.ts`            |                                                                         |
+
 ## How the code is organised
 
 ```text
@@ -95,11 +118,12 @@ src/
   config/env.ts        validated environment
   http/route.ts        defineRoute(): the only way to add a route (validates input, filters output)
   http/openapi.ts      OpenAPI 3.1 document built from the same zod schemas
+  domain/              pure business rules: state machines, pricing, permissions
   lib/                 logger, redaction, errors, Prisma client
   middleware/          request logging, error handling
   modules/<name>/      one folder per business module (routes, schemas, service)
 tests/
-  unit/  integration/
+  unit/  integration/  db/   (db = real PostgreSQL)
 ```
 
 ### Adding a route

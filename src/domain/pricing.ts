@@ -1,0 +1,241 @@
+/**
+ * Server-side price calculation (build rule 3: the server calculates every price, discount and
+ * delivery fee; any client-sent price is ignored). Pure functions: callers load products,
+ * variants, delivery rules and settings from the database and pass them in.
+ * All amounts are integers in paisa.
+ */
+import { AppError } from '../lib/errors.js';
+
+export interface PricingProduct {
+  id: string;
+  name: string;
+  status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+  originalPrice: number;
+  salePrice: number | null;
+}
+
+export interface PricingVariant {
+  id: string;
+  sku: string;
+  size: string;
+  colour: string;
+  /** Per-variant price; when set it overrides the product's original and sale price (D-04). */
+  price: number | null;
+  isActive: boolean;
+  product: PricingProduct;
+}
+
+export interface RequestedLine {
+  variantId: string;
+  qty: number;
+}
+
+export interface DeliveryRuleInput {
+  /** null = default rule for districts with no rule of their own. */
+  districtId: number | null;
+  minOrderValue: number;
+  fee: number;
+  isActive: boolean;
+}
+
+export interface PricingSettings {
+  maxQtyPerVariant: number;
+  maxItemsPerOrder: number;
+  /** Merchandise total (after discounts) at or above which delivery is free; null = never free. */
+  freeDeliveryThreshold: number | null;
+}
+
+export interface PricedLine {
+  variantId: string;
+  productId: string;
+  productName: string;
+  sku: string;
+  size: string;
+  colour: string;
+  qty: number;
+  originalUnitPrice: number;
+  unitPrice: number;
+  discount: number;
+  printFee: number;
+  lineTotal: number;
+}
+
+export interface PriceQuote {
+  lines: PricedLine[];
+  itemCount: number;
+  subtotal: number;
+  discountTotal: number;
+  deliveryFee: number;
+  total: number;
+}
+
+export class PricingError extends AppError {
+  constructor(code: string, message: string, details?: Record<string, unknown>) {
+    super(422, code, message, details);
+    this.name = 'PricingError';
+  }
+}
+
+function assertMoney(value: number, label: string): void {
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new RangeError(`${label} must be a non-negative integer number of paisa`);
+  }
+}
+
+/** The price a customer pays for one unit, and the "was" price to show beside it. */
+export function resolveUnitPrice(variant: PricingVariant): {
+  unitPrice: number;
+  originalUnitPrice: number;
+} {
+  if (variant.price !== null) {
+    assertMoney(variant.price, 'Variant price');
+    return { unitPrice: variant.price, originalUnitPrice: variant.price };
+  }
+  const { originalPrice, salePrice } = variant.product;
+  assertMoney(originalPrice, 'Original price');
+  if (salePrice !== null) {
+    assertMoney(salePrice, 'Sale price');
+    // The database also enforces salePrice <= originalPrice; never charge more than the original.
+    return { unitPrice: Math.min(salePrice, originalPrice), originalUnitPrice: originalPrice };
+  }
+  return { unitPrice: originalPrice, originalUnitPrice: originalPrice };
+}
+
+/** Merges repeated variants and checks quantity limits (A-16). */
+export function normaliseLines(
+  lines: readonly RequestedLine[],
+  settings: PricingSettings,
+): RequestedLine[] {
+  if (lines.length === 0) throw new PricingError('EMPTY_CART', 'The cart is empty');
+  const merged = new Map<string, number>();
+  for (const line of lines) {
+    if (!Number.isSafeInteger(line.qty) || line.qty < 1) {
+      throw new PricingError(
+        'INVALID_QUANTITY',
+        'Each quantity must be a whole number of at least 1',
+        {
+          variantId: line.variantId,
+        },
+      );
+    }
+    merged.set(line.variantId, (merged.get(line.variantId) ?? 0) + line.qty);
+  }
+  let itemCount = 0;
+  for (const [variantId, qty] of merged) {
+    if (qty > settings.maxQtyPerVariant) {
+      throw new PricingError(
+        'QUANTITY_LIMIT_EXCEEDED',
+        `You can buy at most ${settings.maxQtyPerVariant} of one size and colour`,
+        { variantId, max: settings.maxQtyPerVariant },
+      );
+    }
+    itemCount += qty;
+  }
+  if (itemCount > settings.maxItemsPerOrder) {
+    throw new PricingError(
+      'ORDER_ITEM_LIMIT_EXCEEDED',
+      `An order can have at most ${settings.maxItemsPerOrder} items`,
+      { max: settings.maxItemsPerOrder },
+    );
+  }
+  return [...merged].map(([variantId, qty]) => ({ variantId, qty }));
+}
+
+/**
+ * Delivery fee for a district (A-15): district rules win over the default rule; among the
+ * applicable rules, the one with the highest minimum order value that the order reaches is used.
+ * Free above the threshold.
+ */
+export function calculateDeliveryFee(
+  merchandiseTotal: number,
+  districtId: number,
+  rules: readonly DeliveryRuleInput[],
+  freeDeliveryThreshold: number | null,
+): number {
+  assertMoney(merchandiseTotal, 'Merchandise total');
+  if (freeDeliveryThreshold !== null && merchandiseTotal >= freeDeliveryThreshold) return 0;
+
+  const active = rules.filter((rule) => rule.isActive);
+  const districtRules = active.filter((rule) => rule.districtId === districtId);
+  const candidates =
+    districtRules.length > 0 ? districtRules : active.filter((r) => r.districtId === null);
+  const reached = candidates
+    .filter((rule) => merchandiseTotal >= rule.minOrderValue)
+    .sort((a, b) => b.minOrderValue - a.minOrderValue);
+  const rule = reached[0];
+  if (!rule) {
+    throw new PricingError('DELIVERY_UNAVAILABLE', 'Delivery is not available to this district', {
+      districtId,
+    });
+  }
+  assertMoney(rule.fee, 'Delivery fee');
+  return rule.fee;
+}
+
+/**
+ * Discounts step. No coupons in the MVP (docs/decisions.md A-07), so this always returns 0;
+ * the step exists so coupons can be added without changing the rest of the calculation.
+ */
+export function calculateDiscount(_lines: readonly PricedLine[]): number {
+  return 0;
+}
+
+export interface QuoteInput {
+  lines: readonly RequestedLine[];
+  /** Variants loaded by id from the database. Missing ids are treated as unavailable. */
+  variants: ReadonlyMap<string, PricingVariant>;
+  districtId: number;
+  deliveryRules: readonly DeliveryRuleInput[];
+  settings: PricingSettings;
+}
+
+export function quote(input: QuoteInput): PriceQuote {
+  const requested = normaliseLines(input.lines, input.settings);
+
+  const lines: PricedLine[] = requested.map(({ variantId, qty }) => {
+    const variant = input.variants.get(variantId);
+    if (!variant?.isActive || variant.product.status !== 'PUBLISHED') {
+      throw new PricingError('ITEM_UNAVAILABLE', 'An item in the cart is no longer available', {
+        variantId,
+      });
+    }
+    const { unitPrice, originalUnitPrice } = resolveUnitPrice(variant);
+    const discount = 0;
+    const printFee = 0; // custom printing is Release 2 (Q-11)
+    return {
+      variantId,
+      productId: variant.product.id,
+      productName: variant.product.name,
+      sku: variant.sku,
+      size: variant.size,
+      colour: variant.colour,
+      qty,
+      originalUnitPrice,
+      unitPrice,
+      discount,
+      printFee,
+      lineTotal: unitPrice * qty + printFee - discount,
+    };
+  });
+
+  const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0);
+  const discountTotal = calculateDiscount(lines);
+  const merchandiseTotal = subtotal - discountTotal;
+  const deliveryFee = calculateDeliveryFee(
+    merchandiseTotal,
+    input.districtId,
+    input.deliveryRules,
+    input.settings.freeDeliveryThreshold,
+  );
+  const total = subtotal + deliveryFee - discountTotal;
+  if (!Number.isSafeInteger(total)) throw new RangeError('Order total is out of range');
+
+  return {
+    lines,
+    itemCount: lines.reduce((sum, line) => sum + line.qty, 0),
+    subtotal,
+    discountTotal,
+    deliveryFee,
+    total,
+  };
+}
