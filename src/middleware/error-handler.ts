@@ -2,6 +2,7 @@ import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { ZodError } from 'zod';
 
 import { AppError, Errors, RateLimitError } from '../lib/errors.js';
+import { reportError } from '../lib/error-tracking.js';
 import type { Logger } from '../lib/logger.js';
 
 export interface ErrorBody {
@@ -68,8 +69,10 @@ export function createErrorHandler(logger: Logger): ErrorRequestHandler {
 
     if (!known) {
       logger.error({ err: error, requestId }, 'Unhandled error');
+      reportError(error, { requestId });
     } else if (known.status >= 500) {
       logger.error({ err: known, requestId }, known.message);
+      reportError(known, { requestId });
     }
 
     const appError = known ?? new AppError(500, 'INTERNAL', 'Something went wrong');

@@ -4,7 +4,7 @@ The Express and TypeScript API for ZyroCommerce, a jersey shop with a storefront
 
 Requirements are in [`docs/PRD.md`](docs/PRD.md), which is the source of truth. Assumptions, open questions and deviations are in [`docs/decisions.md`](docs/decisions.md).
 
-> Status: Milestone 9 (hardening). All MVP milestones are built. Done: domain core (M1), sign-in (M2), catalogue and delivery fees (M3), cart and COD checkout (M4), admin products, photos and stock (M5), admin orders, customers, fraud checks and the job worker (M6), courier booking, manual tracking ids and courier webhooks on a test courier (M7), staff accounts, settings, reports with CSV and the audit log viewer (M8), S3-compatible photo storage and security hardening (M9). Open questions for launch are in docs/decisions.md.
+> Status: Milestone 9 (hardening). All MVP milestones are built. Done: domain core (M1), sign-in (M2), catalogue and delivery fees (M3), cart and COD checkout (M4), admin products, photos and stock (M5), admin orders, customers, fraud checks and the job worker (M6), courier booking, manual tracking ids and courier webhooks on a test courier (M7), staff accounts, settings, reports with CSV and the audit log viewer (M8), S3-compatible photo storage and security hardening (M9), then Steadfast courier, Cloudinary photo storage and Sentry error tracking (all off until their credentials are set). Open questions for launch are in docs/decisions.md.
 
 ## Stack
 
@@ -78,31 +78,35 @@ npm run dev                   # http://localhost:4000, reloads on change
 
 All variables are validated at start-up by [`src/config/env.ts`](src/config/env.ts); the process exits with the names of the invalid variables (never their values). See [`.env.example`](.env.example) for the full list with comments.
 
-| Variable                                    | Required      | Default                                      | Purpose                                                             |
-| ------------------------------------------- | ------------- | -------------------------------------------- | ------------------------------------------------------------------- |
-| `DATABASE_URL`                              | Yes           |                                              | PostgreSQL connection string                                        |
-| `REDIS_URL`                                 | No            |                                              | Redis for rate limits; without it limits are per process            |
-| `AUTH_SECRET`                               | Yes           |                                              | Signs access tokens and the Google state cookie; 32+ characters     |
-| `WEB_ORIGIN`                                | No            | `http://localhost:3000`                      | Storefront origin used in email links and redirects                 |
-| `API_PUBLIC_URL`                            | No            | `http://localhost:4000`                      | Public API URL; the Google redirect URI is built from it            |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | No            |                                              | Google sign-in for customers; both or neither                       |
-| `MAIL_DRIVER`                               | No            | `smtp`                                       | `smtp` (Mailpit locally) or `resend`                                |
-| `MAIL_FROM`                                 | No            | `ZyroCommerce <no-reply@zyrocommerce.local>` | Sender address                                                      |
-| `SMTP_URL`                                  | No            | `smtp://localhost:1025`                      | SMTP server for the `smtp` driver                                   |
-| `RESEND_API_KEY`                            | With `resend` |                                              | Resend API key                                                      |
-| `NODE_ENV`                                  | No            | `development`                                | `development`, `test` or `production`                               |
-| `PORT`                                      | No            | `4000`                                       | HTTP port                                                           |
-| `LOG_LEVEL`                                 | No            | `info`                                       | pino level                                                          |
-| `CORS_ORIGINS`                              | No            | `http://localhost:3000`                      | Allowed browser origins, comma-separated; https only in production  |
-| `TRUST_PROXY_HOPS`                          | No            | `0`                                          | Reverse-proxy hops to trust for client IPs                          |
-| `JSON_BODY_LIMIT`                           | No            | `100kb`                                      | Largest accepted JSON body                                          |
-| `UPLOAD_DIR`                                | No            | `uploads`                                    | Folder for product photos (a volume in Docker)                      |
-| `MEDIA_PUBLIC_URL`                          | No            | `API_PUBLIC_URL` + `/media`                  | Public URL of that folder, if served from elsewhere (a CDN)         |
-| `MEDIA_STORAGE`                             | No            | `local`                                      | `local` (UPLOAD_DIR) or `s3` (S3-compatible bucket)                 |
-| `S3_BUCKET` / `S3_REGION` / `S3_ENDPOINT`   | With `s3`     | region `auto`                                | Bucket, region and endpoint (R2, MinIO); keys via `AWS_*` variables |
-| `RUN_WORKER_IN_API`                         | No            | `false`                                      | Run the job worker inside the API process                           |
-| `COURIER_MOCK`                              | No            | `true` outside production                    | The test courier; refused in production                             |
-| `COURIER_MOCK_WEBHOOK_SECRET`               | No            | Derived from `AUTH_SECRET`                   | Signs the test courier's webhooks                                   |
+| Variable                                               | Required          | Default                                      | Purpose                                                             |
+| ------------------------------------------------------ | ----------------- | -------------------------------------------- | ------------------------------------------------------------------- |
+| `DATABASE_URL`                                         | Yes               |                                              | PostgreSQL connection string                                        |
+| `REDIS_URL`                                            | No                |                                              | Redis for rate limits; without it limits are per process            |
+| `AUTH_SECRET`                                          | Yes               |                                              | Signs access tokens and the Google state cookie; 32+ characters     |
+| `WEB_ORIGIN`                                           | No                | `http://localhost:3000`                      | Storefront origin used in email links and redirects                 |
+| `API_PUBLIC_URL`                                       | No                | `http://localhost:4000`                      | Public API URL; the Google redirect URI is built from it            |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`            | No                |                                              | Google sign-in for customers; both or neither                       |
+| `MAIL_DRIVER`                                          | No                | `smtp`                                       | `smtp` (Mailpit locally) or `resend`                                |
+| `MAIL_FROM`                                            | No                | `ZyroCommerce <no-reply@zyrocommerce.local>` | Sender address                                                      |
+| `SMTP_URL`                                             | No                | `smtp://localhost:1025`                      | SMTP server for the `smtp` driver                                   |
+| `RESEND_API_KEY`                                       | With `resend`     |                                              | Resend API key                                                      |
+| `NODE_ENV`                                             | No                | `development`                                | `development`, `test` or `production`                               |
+| `PORT`                                                 | No                | `4000`                                       | HTTP port                                                           |
+| `LOG_LEVEL`                                            | No                | `info`                                       | pino level                                                          |
+| `CORS_ORIGINS`                                         | No                | `http://localhost:3000`                      | Allowed browser origins, comma-separated; https only in production  |
+| `TRUST_PROXY_HOPS`                                     | No                | `0`                                          | Reverse-proxy hops to trust for client IPs                          |
+| `JSON_BODY_LIMIT`                                      | No                | `100kb`                                      | Largest accepted JSON body                                          |
+| `UPLOAD_DIR`                                           | No                | `uploads`                                    | Folder for product photos (a volume in Docker)                      |
+| `MEDIA_PUBLIC_URL`                                     | No                | `API_PUBLIC_URL` + `/media`                  | Public URL of that folder, if served from elsewhere (a CDN)         |
+| `MEDIA_STORAGE`                                        | No                | `local`                                      | `local` (UPLOAD_DIR), `cloudinary` or `s3` (S3-compatible bucket)   |
+| `CLOUDINARY_CLOUD_NAME` / `_API_KEY` / `_API_SECRET`   | With `cloudinary` | folder `zyrocommerce` (`CLOUDINARY_FOLDER`)  | Cloudinary account for product photos (D-09)                        |
+| `S3_BUCKET` / `S3_REGION` / `S3_ENDPOINT`              | With `s3`         | region `auto`                                | Bucket, region and endpoint (R2, MinIO); keys via `AWS_*` variables |
+| `RUN_WORKER_IN_API`                                    | No                | `false`                                      | Run the job worker inside the API process                           |
+| `COURIER_MOCK`                                         | No                | `true` outside production                    | The test courier; refused in production                             |
+| `COURIER_MOCK_WEBHOOK_SECRET`                          | No                | Derived from `AUTH_SECRET`                   | Signs the test courier's webhooks                                   |
+| `STEADFAST_API_KEY` / `_SECRET_KEY` / `_WEBHOOK_TOKEN` | All or none       | off                                          | Steadfast courier (D-08); bookings also need courier mode live      |
+| `STEADFAST_BASE_URL`                                   | No                | `https://portal.packzy.com/api/v1`           | Steadfast API address                                               |
+| `SENTRY_DSN` / `SENTRY_ENVIRONMENT`                    | No                | off / `NODE_ENV`                             | Sentry error tracking (D-10), scrubbed of customer details          |
 
 Secrets live only in the environment. Commit `.env.example`, never `.env`.
 
@@ -283,13 +287,13 @@ Report dates are Bangladesh days; `placedAt` is stored in UTC and converted in S
 
 No real courier is connected yet (Q-03), so no live courier API is ever called. Couriers sit behind one interface, `CourierAdapter` in [`src/modules/courier/adapter.ts`](src/modules/courier/adapter.ts): `book`, `verifyWebhook`, `parseWebhook` and `trackingUrl`, with our own tracking statuses (`BOOKED` … `RETURNED`). The test courier ([`mock.ts`](src/modules/courier/mock.ts)) books parcels inside the app and signs its webhooks with HMAC-SHA256 like a real courier.
 
-| Route                                     | Permission                      | What                                                                               |
-| ----------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------- |
-| `GET /admin/couriers`                     | View orders                     | Couriers that can be booked                                                        |
-| `POST /admin/orders/:id/shipments`        | Update orders + Manage couriers | Book; queued and retried by the worker if the courier is down (`courier.book` job) |
-| `POST /admin/orders/:id/shipments/manual` | Update orders + Manage couriers | Tracking id typed by hand; marks the order shipped by default                      |
-| `POST /admin/shipments/:id/mock-event`    | Update orders + Manage couriers | Test courier only, never in production: act out a courier status update            |
-| `POST /webhooks/courier/:provider`        | Signature                       | Courier status updates, stored once per event id in `WebhookEvent`                 |
+| Route                                     | Permission                      | What                                                                                  |
+| ----------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------- |
+| `GET /admin/couriers`                     | View orders                     | Couriers that can be booked                                                           |
+| `POST /admin/orders/:id/shipments`        | Update orders + Manage couriers | Book; queued and retried by the worker if the courier is down (`courier.book` job)    |
+| `POST /admin/orders/:id/shipments/manual` | Update orders + Manage couriers | Tracking id typed by hand; marks the order shipped by default                         |
+| `POST /admin/shipments/:id/mock-event`    | Update orders + Manage couriers | Test courier only, never in production: act out a courier status update               |
+| `POST /webhooks/courier/:provider`        | Signature or bearer token       | Courier status updates (`mock`, `steadfast`), stored once per event in `WebhookEvent` |
 
 Courier statuses move the order with actor `COURIER` along the status machine (A-74); orders on hold or cancelled are left to staff. The webhook signature is checked against the raw request bytes ([`src/http/raw-body.ts`](src/http/raw-body.ts)).
 

@@ -31,8 +31,8 @@ const EnvSchema = z
     MAIL_FROM: z.string().min(3).default('ZyroCommerce <no-reply@zyrocommerce.local>'),
     /** Folder for uploaded product images (local disk storage, Q-27). */
     UPLOAD_DIR: z.string().min(1).default('uploads'),
-    /** Where product photos go: local disk (UPLOAD_DIR) or an S3-compatible bucket (Q-27). */
-    MEDIA_STORAGE: z.enum(['local', 's3']).default('local'),
+    /** Where product photos go: local disk (UPLOAD_DIR), an S3-compatible bucket or Cloudinary (Q-27). */
+    MEDIA_STORAGE: z.enum(['local', 's3', 'cloudinary']).default('local'),
     S3_BUCKET: z.string().min(3).max(63).optional(),
     /** AWS region, or "auto" for Cloudflare R2. */
     S3_REGION: z.string().min(2).default('auto'),
@@ -59,6 +59,30 @@ const EnvSchema = z
       .transform((v) => (v === undefined ? undefined : v === 'true')),
     /** Shared secret for the test courier's signed webhooks. Defaults to one derived from AUTH_SECRET. */
     COURIER_MOCK_WEBHOOK_SECRET: z.string().min(32).optional(),
+    /**
+     * Steadfast courier (Q-03, A-88). Set all three to register it; leave all empty to keep it off.
+     * Keys come from the Steadfast merchant panel; the webhook token is one you choose and also
+     * enter in that panel. Bookings also need Settings > courier mode = live (A-89).
+     */
+    STEADFAST_API_KEY: z.string().min(8).optional(),
+    STEADFAST_SECRET_KEY: z.string().min(8).optional(),
+    STEADFAST_WEBHOOK_TOKEN: z.string().min(32).optional(),
+    STEADFAST_BASE_URL: z.url({ protocol: /^https$/ }).default('https://portal.packzy.com/api/v1'),
+    /** Cloudinary photo storage (Q-27, A-91), used when MEDIA_STORAGE is cloudinary. */
+    CLOUDINARY_CLOUD_NAME: z
+      .string()
+      .regex(/^[a-z0-9_-]{2,64}$/i)
+      .optional(),
+    CLOUDINARY_API_KEY: z.string().min(5).optional(),
+    CLOUDINARY_API_SECRET: z.string().min(10).optional(),
+    /** Folder inside the Cloudinary account, so one account can hold several shops. */
+    CLOUDINARY_FOLDER: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9/_-]{0,99}$/)
+      .default('zyrocommerce'),
+    /** Sentry error tracking (Q-34, A-92). Off when empty. */
+    SENTRY_DSN: z.url({ protocol: /^https$/ }).optional(),
+    SENTRY_ENVIRONMENT: z.string().min(1).max(64).optional(),
     SMTP_URL: z.url({ protocol: /^smtps?$/ }).default('smtp://localhost:1025'),
     RESEND_API_KEY: z.string().min(1).optional(),
     /** Origins allowed to call the API with credentials, comma-separated. */
@@ -92,6 +116,38 @@ const EnvSchema = z
             code: 'custom',
             path: [key],
             message: 'required when MEDIA_STORAGE is s3',
+          });
+        }
+      }
+    }
+    if (env.MEDIA_STORAGE === 'cloudinary') {
+      for (const key of [
+        'CLOUDINARY_CLOUD_NAME',
+        'CLOUDINARY_API_KEY',
+        'CLOUDINARY_API_SECRET',
+      ] as const) {
+        if (env[key] === undefined) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: 'required when MEDIA_STORAGE is cloudinary',
+          });
+        }
+      }
+    }
+    const steadfast = [
+      'STEADFAST_API_KEY',
+      'STEADFAST_SECRET_KEY',
+      'STEADFAST_WEBHOOK_TOKEN',
+    ] as const;
+    const steadfastSet = steadfast.filter((key) => env[key] !== undefined);
+    if (steadfastSet.length > 0 && steadfastSet.length < steadfast.length) {
+      for (const key of steadfast) {
+        if (env[key] === undefined) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: 'set all three Steadfast variables, or none',
           });
         }
       }

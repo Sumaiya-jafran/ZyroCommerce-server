@@ -11,6 +11,8 @@ import { GoogleOAuthClient } from './modules/auth/google.js';
 import { createAuthServices, type AuthServices } from './modules/auth/services.js';
 import type { CourierAdapter, CourierRegistry } from './modules/courier/adapter.js';
 import { MockCourier } from './modules/courier/mock.js';
+import { SteadfastCourier } from './modules/courier/steadfast.js';
+import { CloudinaryStorage } from './modules/media/cloudinary.js';
 import { LocalDiskStorage, S3Storage, type ImageStorage } from './modules/media/storage.js';
 import { MemoryMailer, ResendMailer, SmtpMailer, type Mailer } from './modules/mail/mailer.js';
 
@@ -90,8 +92,9 @@ export function createAuth(
 }
 
 /**
- * The couriers this shop can book. Only the test courier exists until a real courier is chosen
- * and its credentials are supplied (Q-03, A-20); no live courier API is ever called without them.
+ * The couriers this shop can book. Steadfast is only registered when its credentials are
+ * supplied (Q-03, A-88), so no live courier API is ever called without them; the test courier
+ * stays available outside production (A-20).
  */
 export function createCouriers(env: Env): CourierRegistry {
   const adapters: CourierAdapter[] = [];
@@ -102,6 +105,16 @@ export function createCouriers(env: Env): CourierRegistry {
       createHmac('sha256', env.AUTH_SECRET).update('mock-courier-webhook').digest('hex');
     adapters.push(new MockCourier(secret));
   }
+  if (env.STEADFAST_API_KEY && env.STEADFAST_SECRET_KEY && env.STEADFAST_WEBHOOK_TOKEN) {
+    adapters.push(
+      new SteadfastCourier({
+        apiKey: env.STEADFAST_API_KEY,
+        secretKey: env.STEADFAST_SECRET_KEY,
+        webhookToken: env.STEADFAST_WEBHOOK_TOKEN,
+        baseUrl: env.STEADFAST_BASE_URL,
+      }),
+    );
+  }
   return new Map(adapters.map((a) => [a.provider, a]));
 }
 
@@ -110,6 +123,15 @@ export function createCouriers(env: Env): CourierRegistry {
  * (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY) or the host's role; this app never reads them itself.
  */
 export function createMediaStorage(env: Env): ImageStorage {
+  if (env.MEDIA_STORAGE === 'cloudinary') {
+    // env validation guarantees all three are set for cloudinary.
+    return CloudinaryStorage.fromCredentials({
+      cloudName: env.CLOUDINARY_CLOUD_NAME ?? '',
+      apiKey: env.CLOUDINARY_API_KEY ?? '',
+      apiSecret: env.CLOUDINARY_API_SECRET ?? '',
+      folder: env.CLOUDINARY_FOLDER,
+    });
+  }
   if (env.MEDIA_STORAGE === 's3') {
     const client = new S3Client({
       region: env.S3_REGION,

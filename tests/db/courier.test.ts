@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { signBody } from '../../src/modules/courier/adapter.js';
 import { MOCK_SIGNATURE_HEADER } from '../../src/modules/courier/mock.js';
 import { pathTo } from '../../src/modules/courier/service.js';
+import { SteadfastCourier } from '../../src/modules/courier/steadfast.js';
 import {
   browser,
   buildAuthApp,
@@ -81,7 +82,7 @@ describe('booking', () => {
     const res = await b
       .post(`/admin/orders/${order.id}/shipments`, { courier: 'MOCK' })
       .expect(201);
-    expect(res.body).toEqual({ queued: false });
+    expect(res.body).toEqual({ queued: false, failed: false });
     const [shipment] = await shipmentsOf(b, order.id);
     expect(shipment?.bookingStatus).toBe('BOOKED');
     expect(shipment?.consignmentId).toMatch(/^MOCK-[0-9A-F]{10}$/);
@@ -132,7 +133,7 @@ describe('booking', () => {
     const res = await b
       .post(`/admin/orders/${order.id}/shipments`, { courier: 'MOCK' })
       .expect(201);
-    expect(res.body).toEqual({ queued: true });
+    expect(res.body).toEqual({ queued: true, failed: false });
     expect((await shipmentsOf(b, order.id))[0]?.bookingStatus).toBe('QUEUED');
     // The order can still move on while the courier is away.
     await b.post(`/admin/orders/${order.id}/status`, { to: 'PROCESSING' }).expect(200);
@@ -344,5 +345,99 @@ describe('pathTo', () => {
     expect(pathTo('ON_HOLD', 'SHIPPED')).toEqual([]);
     expect(pathTo('DELIVERED', 'SHIPPED')).toEqual([]);
     expect(pathTo('FAILED', 'RETURNED')).toEqual(['RETURNED']);
+  });
+});
+
+describe('Steadfast', () => {
+  const TOKEN = 'steadfast-webhook-token-0123456789abcdef';
+  const answers: Response[] = [];
+  const fakeFetch = (() => {
+    const next = answers.shift();
+    return next ? Promise.resolve(next) : Promise.reject(new Error('no answer queued'));
+  }) as unknown as typeof fetch;
+  const make = () =>
+    buildAuthApp({
+      steadfast: new SteadfastCourier({
+        apiKey: 'api-key-123',
+        secretKey: 'secret-key-123',
+        webhookToken: TOKEN,
+        fetch: fakeFetch,
+      }),
+    });
+  const goLive = () =>
+    prisma.setting.upsert({
+      where: { key: 'courier.mode' },
+      create: { key: 'courier.mode', value: { v: 'live' } },
+      update: { value: { v: 'live' } },
+    });
+  const reply = (status: number, body: unknown) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { 'content-type': 'application/json' },
+    });
+
+  it('refuses real bookings while courier mode is sandbox', async () => {
+    const t = make();
+    const b = await shipper(t);
+    const { order } = await confirmed(t, b);
+    const res = await b
+      .post(`/admin/orders/${order.id}/shipments`, { courier: 'STEADFAST' })
+      .expect(409);
+    expect(errorCode(res.body)).toBe('COURIER_SANDBOX');
+    expect(await shipmentsOf(b, order.id)).toEqual([]);
+  });
+
+  it('books in live mode and applies a delivered webhook', async () => {
+    const t = make();
+    const b = await shipper(t);
+    const { order } = await confirmed(t, b);
+    await goLive();
+    answers.push(
+      reply(200, { status: 200, consignment: { consignment_id: 777, tracking_code: 'SF777' } }),
+    );
+    const res = await b
+      .post(`/admin/orders/${order.id}/shipments`, { courier: 'STEADFAST' })
+      .expect(201);
+    expect(res.body).toEqual({ queued: false, failed: false });
+    const [shipment] = await shipmentsOf(b, order.id);
+    expect(shipment).toMatchObject({
+      carrier: 'Steadfast',
+      consignmentId: '777',
+      trackingCode: 'SF777',
+    });
+
+    const event = {
+      consignment_id: 777,
+      invoice: order.orderNumber,
+      status: 'delivered',
+      cod_amount: 0,
+      updated_at: '2026-11-29 10:00:00',
+    };
+    await request(t.app).post('/webhooks/courier/steadfast').send(event).expect(401);
+    for (let i = 0; i < 2; i++) {
+      await request(t.app)
+        .post('/webhooks/courier/steadfast')
+        .set('authorization', `Bearer ${TOKEN}`)
+        .send(event)
+        .expect(200);
+    }
+    const after = await prisma.order.findUniqueOrThrow({ where: { id: order.id } });
+    expect(after.status).toBe('DELIVERED');
+    expect(await prisma.webhookEvent.count({ where: { provider: 'STEADFAST' } })).toBe(1);
+  });
+
+  it('marks a refused booking failed straight away instead of retrying', async () => {
+    const t = make();
+    const b = await shipper(t);
+    const { order } = await confirmed(t, b);
+    await goLive();
+    answers.push(reply(422, { errors: { recipient_phone: ['bad'] } }));
+    const res = await b
+      .post(`/admin/orders/${order.id}/shipments`, { courier: 'STEADFAST' })
+      .expect(201);
+    expect(res.body).toEqual({ queued: false, failed: true });
+    const [shipment] = await shipmentsOf(b, order.id);
+    expect(shipment?.bookingStatus).toBe('FAILED');
+    expect(await prisma.job.count({ where: { type: 'courier.book' } })).toBe(0);
   });
 });

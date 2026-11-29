@@ -83,7 +83,7 @@ describe('reports', () => {
     const t = buildAuthApp();
     const low = await createJersey({ stockQty: 3 });
     await createJersey({ stockQty: 50 });
-    await order(t, low.id, 3, new Date().toISOString()); // stock reserved, not yet shipped
+    await order(t, low.id, 3, t.clock.now().toISOString()); // stock reserved, not yet shipped
     await prisma.productVariant.update({ where: { id: low.id }, data: { stockQty: 0 } });
 
     const b = await staffWith(t, { preset: 'INVENTORY_STAFF' });
@@ -104,7 +104,7 @@ describe('reports', () => {
   it('exports orders with contact details only for full customer access', async () => {
     const t = buildAuthApp();
     const jersey = await createJersey();
-    await order(t, jersey.id, 1, new Date().toISOString());
+    await order(t, jersey.id, 1, t.clock.now().toISOString());
     const owner = await staffWith(t, { role: 'ADMIN' });
     const withContact = (await owner.get('/admin/reports/orders.csv').expect(200)).text;
     expect(withContact).toContain('01712-345678');

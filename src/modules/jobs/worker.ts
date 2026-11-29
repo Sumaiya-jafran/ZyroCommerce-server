@@ -4,6 +4,7 @@
  * picked up again after LOCK_TIMEOUT. Failed jobs are retried with growing delays up to
  * maxAttempts; after that they stay in the table (completedAt null) and are logged as dead.
  */
+import { reportError } from '../../lib/error-tracking.js';
 import { randomUUID } from 'node:crypto';
 
 import type { Logger } from '../../lib/logger.js';
@@ -113,6 +114,7 @@ export class JobWorker {
           { jobId: job.id, type: job.type, attempts: job.attempts, err: safeErrorText(error) },
           dead ? 'Job failed for the last time' : 'Job failed; will retry',
         );
+        if (dead) reportError(error, { job: job.type });
       }
     }
     return jobs.length;
@@ -141,6 +143,7 @@ export class JobWorker {
       this.#running = this.tick()
         .catch((error: unknown) => {
           this.#deps.logger.error({ err: error }, 'Worker tick failed');
+          reportError(error, { job: 'tick' });
         })
         .finally(() => {
           this.#running = null;

@@ -5,13 +5,20 @@
  */
 import { createCouriers, createMailer } from './bootstrap.js';
 import { loadEnv } from './config/env.js';
+import { flushErrorTracking, initErrorTracking } from './lib/error-tracking.js';
 import { createLogger } from './lib/logger.js';
 import { createPrisma } from './lib/prisma.js';
 import { JobWorker } from './modules/jobs/worker.js';
 import { OrderLinkCodec } from './modules/orders/identifiers.js';
+import { VERSION } from './version.js';
 
 function main(): void {
   const env = loadEnv();
+  initErrorTracking({
+    dsn: env.SENTRY_DSN,
+    environment: env.SENTRY_ENVIRONMENT ?? env.NODE_ENV,
+    release: VERSION,
+  });
   const logger = createLogger({ level: env.LOG_LEVEL });
   const prisma = createPrisma(env.DATABASE_URL);
   const worker = new JobWorker({
@@ -28,7 +35,7 @@ function main(): void {
     logger.info({ signal }, 'Worker stopping');
     void worker
       .stop()
-      .then(() => prisma.$disconnect())
+      .then(() => Promise.all([prisma.$disconnect(), flushErrorTracking()]))
       .finally(() => process.exit(0));
   };
   process.on('SIGTERM', () => {

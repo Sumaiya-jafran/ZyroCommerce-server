@@ -15,7 +15,14 @@ import type { PrismaClient, Tx } from '../../lib/prisma.js';
 import { writeAudit } from '../audit/service.js';
 import { enqueueJob, safeErrorText } from '../jobs/queue.js';
 import { changeOrderStatus } from '../orders/status-service.js';
-import type { CourierAdapter, CourierRegistry, TrackingStatus, TrackingUpdate } from './adapter.js';
+import { getSetting } from '../settings/service.js';
+import {
+  CourierRejectedError,
+  type CourierAdapter,
+  type CourierRegistry,
+  type TrackingStatus,
+  type TrackingUpdate,
+} from './adapter.js';
 
 const SHIPPABLE: OrderStatus[] = ['CONFIRMED', 'PROCESSING'];
 
@@ -27,6 +34,12 @@ export const courierErrors = {
   shipmentExists: () =>
     new AppError(409, 'SHIPMENT_EXISTS', 'This order already has a courier booking'),
   badSignature: () => new AppError(401, 'INVALID_SIGNATURE', 'Webhook signature is not valid'),
+  sandbox: () =>
+    new AppError(
+      409,
+      'COURIER_SANDBOX',
+      'Courier mode is sandbox. Switch it to live in Settings to book real parcels.',
+    ),
 };
 
 function adapterFor(couriers: CourierRegistry, provider: CourierProvider): CourierAdapter {
@@ -47,8 +60,12 @@ export async function bookShipment(
   actor: Actor,
   logger: Logger,
   requestId?: string,
-): Promise<{ queued: boolean }> {
+): Promise<{ queued: boolean; failed: boolean }> {
   adapterFor(couriers, provider);
+  // Real couriers only book once the owner has switched courier mode to live (A-89).
+  if (provider !== 'MOCK' && (await getSetting(prisma, 'courier.mode')) !== 'live') {
+    throw courierErrors.sandbox();
+  }
   const shipmentId = await prisma.$transaction(async (tx) => {
     // Lock the order so two clicks cannot create two bookings.
     await tx.$queryRaw`SELECT 1 FROM "Order" WHERE "id" = ${orderId}::uuid FOR UPDATE`;
@@ -83,11 +100,12 @@ export async function bookShipment(
     return shipment.id;
   });
 
-  const booked = await attemptBooking(prisma, couriers, shipmentId).catch((error: unknown) => {
+  const outcome = await attemptBooking(prisma, couriers, shipmentId).catch((error: unknown) => {
     logger.warn({ shipmentId, err: safeErrorText(error) }, 'Courier booking failed; queued');
-    return false;
+    return 'unavailable' as const;
   });
-  if (!booked) {
+  if (outcome === 'rejected') return { queued: false, failed: true };
+  if (outcome === 'unavailable') {
     await enqueueJob(
       prisma,
       'courier.book',
@@ -95,23 +113,27 @@ export async function bookShipment(
       { runAt: new Date(Date.now() + 60_000) },
     );
   }
-  return { queued: !booked };
+  return { queued: outcome === 'unavailable', failed: false };
 }
 
-/** One booking attempt. True when booked (or already booked); throws when the courier fails. */
+/**
+ * One booking attempt: 'booked' (or nothing left to do), or 'rejected' when the courier refused
+ * the parcel (marked FAILED so staff can fix it or enter tracking by hand). Throws when the
+ * courier cannot be reached, so the caller retries.
+ */
 export async function attemptBooking(
   prisma: PrismaClient,
   couriers: CourierRegistry,
   shipmentId: string,
-): Promise<boolean> {
+): Promise<'booked' | 'rejected'> {
   const shipment = await prisma.shipment.findUnique({
     where: { id: shipmentId },
     include: { order: { include: { items: { select: { qty: true } } } } },
   });
-  if (shipment?.bookingStatus !== 'QUEUED') return true; // nothing left to do
+  if (shipment?.bookingStatus !== 'QUEUED') return 'booked'; // nothing left to do
   const adapter = adapterFor(couriers, shipment.courier);
   const { order } = shipment;
-  const result = await adapter.book({
+  const request = {
     orderNumber: order.orderNumber,
     recipientName: order.customerName,
     recipientPhone: formatBdMobile(order.customerPhone).replace('-', ''),
@@ -121,7 +143,18 @@ export async function attemptBooking(
     codAmount: shipment.codAmount,
     itemCount: order.items.reduce((sum, i) => sum + i.qty, 0),
     note: order.deliveryInstructions,
-  });
+  };
+  let result;
+  try {
+    result = await adapter.book(request);
+  } catch (error) {
+    if (!(error instanceof CourierRejectedError)) throw error;
+    await prisma.shipment.updateMany({
+      where: { id: shipmentId, bookingStatus: 'QUEUED' },
+      data: { bookingStatus: 'FAILED', rawStatus: error.message.slice(0, 100) },
+    });
+    return 'rejected';
+  }
   await prisma.shipment.updateMany({
     where: { id: shipmentId, bookingStatus: 'QUEUED' },
     data: {
@@ -132,7 +165,7 @@ export async function attemptBooking(
       bookedAt: new Date(),
     },
   });
-  return true;
+  return 'booked';
 }
 
 /** Worker job: retry a queued booking; on the last try mark it FAILED so staff can step in. */

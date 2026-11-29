@@ -1,3 +1,5 @@
+import type { CourierAdapter } from '../../src/modules/courier/adapter.js';
+import type { CourierProvider } from '../../src/generated/prisma/enums.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Express } from 'express';
@@ -94,6 +96,8 @@ export function buildAuthApp(
   options: {
     google?: boolean;
     extraRoutes?: (app: Express, registry: RouteRegistry) => void;
+    /** Also register this (fake-network) Steadfast adapter. */
+    steadfast?: CourierAdapter;
   } = {},
 ): AuthTestApp {
   const capture = captureLogger();
@@ -115,7 +119,8 @@ export function buildAuthApp(
     now: clock.now,
   });
   const courier = new MockCourier(MOCK_COURIER_SECRET);
-  const couriers = new Map([[courier.provider, courier]] as const);
+  const couriers = new Map<CourierProvider, CourierAdapter>([[courier.provider, courier]]);
+  if (options.steadfast) couriers.set(options.steadfast.provider, options.steadfast);
   const { app, registry } = createApp({
     couriers,
     env: { CORS_ORIGINS: [WEB_ORIGIN], TRUST_PROXY_HOPS: 0, JSON_BODY_LIMIT: '100kb' },

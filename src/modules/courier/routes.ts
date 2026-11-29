@@ -69,11 +69,11 @@ export function adminCourierRouter(
       path: '/orders/:id/shipments',
       access: SHIPPING,
       summary:
-        'Book the parcel with a courier (FR-12). If the courier cannot be reached the booking is queued and retried; queued is then true.',
+        'Book the parcel with a courier (FR-12). If the courier cannot be reached the booking is queued and retried (queued true). If it refuses the parcel the booking is marked failed (failed true). Real couriers need courier mode live (409 COURIER_SANDBOX).',
       tags,
       params: z.object({ id: Id }),
       body: z.object({ courier: Provider }).strict(),
-      response: z.object({ queued: z.boolean() }),
+      response: z.object({ queued: z.boolean(), failed: z.boolean() }),
       successStatus: 201,
     },
     async ({ params, body }, { req, auth }) =>

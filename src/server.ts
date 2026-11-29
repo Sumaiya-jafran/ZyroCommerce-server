@@ -7,6 +7,7 @@ import {
   createRateLimiter,
 } from './bootstrap.js';
 import { loadEnv } from './config/env.js';
+import { flushErrorTracking, initErrorTracking } from './lib/error-tracking.js';
 import { createLogger } from './lib/logger.js';
 import { createPrisma, isDatabaseUp } from './lib/prisma.js';
 import { JobWorker } from './modules/jobs/worker.js';
@@ -17,6 +18,11 @@ const SHUTDOWN_TIMEOUT_MS = 10_000;
 
 function main(): void {
   const env = loadEnv();
+  initErrorTracking({
+    dsn: env.SENTRY_DSN,
+    environment: env.SENTRY_ENVIRONMENT ?? env.NODE_ENV,
+    release: VERSION,
+  });
   const logger = createLogger({ level: env.LOG_LEVEL });
   const prisma = createPrisma(env.DATABASE_URL);
   const rateLimits = createRateLimiter(env, logger);
@@ -66,7 +72,7 @@ function main(): void {
     force.unref();
     server.close(() => {
       Promise.resolve(worker?.stop())
-        .then(() => Promise.all([prisma.$disconnect(), rateLimits.close()]))
+        .then(() => Promise.all([prisma.$disconnect(), rateLimits.close(), flushErrorTracking()]))
         .catch((error: unknown) => {
           logger.error({ err: error }, 'Error while disconnecting from the database');
         })
