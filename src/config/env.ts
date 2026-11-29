@@ -33,6 +33,11 @@ const EnvSchema = z
     UPLOAD_DIR: z.string().min(1).default('uploads'),
     /** Public base URL for uploaded images. Defaults to API_PUBLIC_URL + /media. */
     MEDIA_PUBLIC_URL: z.url({ protocol: /^https?$/ }).optional(),
+    /** Also run the job worker inside the API process (one-server hosting). Default: separate process. */
+    RUN_WORKER_IN_API: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
     SMTP_URL: z.url({ protocol: /^smtps?$/ }).default('smtp://localhost:1025'),
     RESEND_API_KEY: z.string().min(1).optional(),
     /** Origins allowed to call the API with credentials, comma-separated. */

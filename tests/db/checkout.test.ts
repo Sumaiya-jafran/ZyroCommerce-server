@@ -91,7 +91,8 @@ describe('guest checkout (Cash on Delivery)', () => {
     const b = await shopperWith(t.app, variant.id);
     const placed = (await place(b).expect(201)).body as Placed;
 
-    await new Promise((resolve) => setTimeout(resolve, 50)); // email is sent after the response
+    expect(t.mailer.last()).toBeUndefined(); // queued with the order, sent by the worker
+    expect(await t.worker.runDue()).toBe(1);
     const mail = t.mailer.last();
     expect(mail?.to).toBe('rahim@example.test');
     expect(mail?.subject).toContain(placed.orderNumber);

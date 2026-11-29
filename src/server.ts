@@ -3,7 +3,9 @@ import { createAuth, createMailer, createRateLimiter } from './bootstrap.js';
 import { loadEnv } from './config/env.js';
 import { createLogger } from './lib/logger.js';
 import { createPrisma, isDatabaseUp } from './lib/prisma.js';
+import { JobWorker } from './modules/jobs/worker.js';
 import { LocalDiskStorage } from './modules/media/storage.js';
+import { OrderLinkCodec } from './modules/orders/identifiers.js';
 import { VERSION } from './version.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
@@ -32,6 +34,17 @@ function main(): void {
     ),
   });
 
+  const worker = env.RUN_WORKER_IN_API
+    ? new JobWorker({
+        prisma,
+        mailer: auth.mailer,
+        logger,
+        links: new OrderLinkCodec(env.AUTH_SECRET),
+        webOrigin: env.WEB_ORIGIN,
+      })
+    : null;
+  worker?.start();
+
   const server = app.listen(env.PORT, () => {
     logger.info({ port: env.PORT, env: env.NODE_ENV, version: VERSION }, 'API listening');
   });
@@ -47,7 +60,8 @@ function main(): void {
     }, SHUTDOWN_TIMEOUT_MS);
     force.unref();
     server.close(() => {
-      Promise.all([prisma.$disconnect(), rateLimits.close()])
+      Promise.resolve(worker?.stop())
+        .then(() => Promise.all([prisma.$disconnect(), rateLimits.close()]))
         .catch((error: unknown) => {
           logger.error({ err: error }, 'Error while disconnecting from the database');
         })

@@ -26,6 +26,10 @@ export const SETTING_SCHEMAS = {
   'risk.highValueThreshold': Money.nullable(),
   /** Largest product image upload in bytes (A-10: 5 MB). Hard ceiling 10 MB. */
   'uploads.maxImageBytes': z.number().int().min(100_000).max(10_000_000),
+  /** Unconfirmed COD orders (PENDING, or ON_HOLD before confirmation) are cancelled after this (A-19). */
+  'orders.autoCancelHours': z.number().int().min(1).max(720),
+  /** Days after delivery during which an order can be marked returned (Q-26). */
+  'orders.returnWindowDays': z.number().int().min(0).max(365),
 } as const;
 
 export type SettingKey = keyof typeof SETTING_SCHEMAS;
@@ -38,6 +42,8 @@ export const SETTING_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
   'shop.whatsappNumber': null,
   'risk.highValueThreshold': 1_000_000,
   'uploads.maxImageBytes': 5_000_000,
+  'orders.autoCancelHours': 48,
+  'orders.returnWindowDays': 7,
 };
 
 export async function getSetting<K extends SettingKey>(

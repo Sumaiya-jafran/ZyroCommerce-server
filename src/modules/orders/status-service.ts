@@ -15,7 +15,7 @@ import type { OrderStatus, PaymentStatus } from '../../generated/prisma/enums.js
 import { AppError } from '../../lib/errors.js';
 import type { Tx } from '../../lib/prisma.js';
 import { writeAudit } from '../audit/service.js';
-import { consumeReservations, releaseReservations } from '../inventory/service.js';
+import { consumeReservations, receiveReturn, releaseReservations } from '../inventory/service.js';
 
 export interface ChangeOrderStatusInput {
   orderId: string;
@@ -106,6 +106,17 @@ export async function changeOrderStatus(
     await releaseReservations(tx, { orderId: order.id, actor: input.actor, reason: 'RELEASED' });
   } else if (input.to === 'SHIPPED') {
     await consumeReservations(tx, order.id);
+  } else if (input.to === 'RETURNED') {
+    // The parcel is back: units wait in quarantine until someone inspects them (A-28).
+    const items = await tx.orderItem.findMany({
+      where: { orderId: order.id, variantId: { not: null } },
+      select: { variantId: true, qty: true },
+    });
+    await receiveReturn(tx, {
+      orderId: order.id,
+      lines: items.flatMap((i) => (i.variantId ? [{ variantId: i.variantId, qty: i.qty }] : [])),
+      actor: input.actor,
+    });
   }
 
   if (input.actor.type === 'STAFF') {

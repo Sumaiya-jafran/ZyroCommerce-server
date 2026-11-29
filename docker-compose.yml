@@ -67,6 +67,24 @@ services:
       mailpit:
         condition: service_started
 
+  # Order emails, auto-cancel of unconfirmed COD orders and clean-up (same image as the API).
+  worker:
+    build: .
+    command: ['node', 'dist/worker.js']
+    healthcheck:
+      disable: true
+    environment:
+      NODE_ENV: development
+      LOG_LEVEL: info
+      DATABASE_URL: postgresql://zyro:zyro_local_only@postgres:5432/zyrocommerce
+      AUTH_SECRET: local-development-secret-not-for-production-use
+      WEB_ORIGIN: http://localhost:3000
+      MAIL_DRIVER: smtp
+      SMTP_URL: smtp://mailpit:1025
+    depends_on:
+      api:
+        condition: service_healthy
+
   web:
     build:
       context: ../ZyroCommerce-client

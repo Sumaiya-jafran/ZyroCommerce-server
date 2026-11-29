@@ -9,7 +9,9 @@ import { MemoryRateLimitStore, RateLimiter } from '../../src/lib/rate-limit.js';
 import type { GoogleOAuth, GoogleProfile } from '../../src/modules/auth/google.js';
 import { hashPassword } from '../../src/modules/auth/password.js';
 import { createAuthServices } from '../../src/modules/auth/services.js';
+import { JobWorker } from '../../src/modules/jobs/worker.js';
 import { MemoryMailer } from '../../src/modules/mail/mailer.js';
+import { OrderLinkCodec } from '../../src/modules/orders/identifiers.js';
 import { LocalDiskStorage } from '../../src/modules/media/storage.js';
 import type { Permission, StaffPreset } from '../../src/generated/prisma/enums.js';
 import { PRESET_PERMISSIONS } from '../../src/domain/permissions.js';
@@ -17,6 +19,7 @@ import { prisma } from './db.js';
 import { captureLogger } from './log-capture.js';
 
 export const WEB_ORIGIN = 'http://localhost:3000';
+export const TEST_SECRET = 'test-secret-that-is-at-least-32-characters-long';
 export const API_URL = 'http://localhost:4000';
 
 /** A clock the test moves by hand. */
@@ -79,6 +82,8 @@ export interface AuthTestApp {
   clock: TestClock;
   google: FakeGoogle;
   lines: () => string[];
+  /** A job worker sharing this app's mailer and secrets. */
+  worker: JobWorker;
 }
 
 export function buildAuthApp(
@@ -98,7 +103,7 @@ export function buildAuthApp(
     logger: capture.logger,
     google: options.google === false ? null : google,
     config: {
-      secret: 'test-secret-that-is-at-least-32-characters-long',
+      secret: TEST_SECRET,
       webOrigin: WEB_ORIGIN,
       apiPublicUrl: API_URL,
       secureCookies: false,
@@ -114,7 +119,15 @@ export function buildAuthApp(
     media: new LocalDiskStorage(TEST_UPLOAD_DIR, `${API_URL}/media`),
     ...(options.extraRoutes ? { extraRoutes: options.extraRoutes } : {}),
   });
-  return { app, registry, mailer, clock, google, lines: capture.lines };
+  const worker = new JobWorker({
+    prisma,
+    mailer,
+    logger: capture.logger,
+    links: new OrderLinkCodec(TEST_SECRET),
+    webOrigin: WEB_ORIGIN,
+    // Real time: jobs get their run time from the database clock, not the test clock.
+  });
+  return { app, registry, mailer, clock, google, lines: capture.lines, worker };
 }
 
 /** A cookie-keeping client that sends the CSRF header like the storefront does. */

@@ -3,27 +3,26 @@
  *
  * One transaction does everything: claim the idempotency key, re-price the cart on the server,
  * check the block list, score risk, create the order with its purchase-time snapshot, reserve
- * stock atomically (D-03: COD stock is reserved at creation), and empty the cart. If any step
- * fails, nothing is kept and the shopper can try again with the same key.
+ * stock atomically (D-03: COD stock is reserved at creation), empty the cart, and queue the
+ * confirmation email. If any step fails, nothing is kept and the shopper can try again with
+ * the same key.
  *
  * A repeated submit with the same key returns the first order instead of creating another.
  */
 import type { Actor } from '../../domain/actor.js';
 import { normaliseBdMobile } from '../../domain/phone.js';
-import { quote, type PriceQuote, type PricingVariant } from '../../domain/pricing.js';
+import { quote, type PriceQuote } from '../../domain/pricing.js';
 import { assessRisk } from '../../domain/risk.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { sha256Hex } from '../../lib/crypto.js';
 import { AppError } from '../../lib/errors.js';
 import { blankToNull } from '../../lib/text.js';
-import type { Logger } from '../../lib/logger.js';
 import type { PrismaClient, Tx } from '../../lib/prisma.js';
 import type { RateLimiter } from '../../lib/rate-limit.js';
 import { RATE_RULES } from '../auth/policy.js';
-import { reserveStock } from '../inventory/service.js';
-import type { Mailer } from '../mail/mailer.js';
-import { orderConfirmationEmail } from '../mail/templates.js';
-import { newOrderNumber, type OrderLinkCodec } from '../orders/identifiers.js';
+import { enqueueJob } from '../jobs/queue.js';
+import { insertOrder, loadOrderVariants } from '../orders/create.js';
+import type { OrderLinkCodec } from '../orders/identifiers.js';
 import { getDeliverySettings, getPricingSettings, getSetting } from '../settings/service.js';
 
 export interface CheckoutInput {
@@ -52,10 +51,7 @@ export interface CheckoutResult {
 export interface CheckoutDeps {
   prisma: PrismaClient;
   limiter: RateLimiter;
-  mailer: Mailer;
-  logger: Logger;
   links: OrderLinkCodec;
-  webOrigin: string;
   now: () => Date;
 }
 
@@ -121,48 +117,6 @@ function uniqueTarget(error: unknown): string {
   return JSON.stringify(error.meta ?? {});
 }
 
-async function loadVariants(
-  tx: Tx,
-  ids: string[],
-): Promise<Map<string, PricingVariant & { productSlug: string; imageUrl: string | null }>> {
-  const variants = await tx.productVariant.findMany({
-    where: { id: { in: ids } },
-    include: {
-      product: {
-        include: {
-          images: {
-            orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }],
-            take: 1,
-            select: { url: true },
-          },
-        },
-      },
-    },
-  });
-  return new Map(
-    variants.map((v) => [
-      v.id,
-      {
-        id: v.id,
-        sku: v.sku,
-        size: v.size,
-        colour: v.colour,
-        price: v.price,
-        isActive: v.isActive,
-        product: {
-          id: v.product.id,
-          name: v.product.name,
-          status: v.product.status,
-          originalPrice: v.product.originalPrice,
-          salePrice: v.product.salePrice,
-        },
-        productSlug: v.product.slug,
-        imageUrl: v.product.images[0]?.url ?? null,
-      },
-    ]),
-  );
-}
-
 export class CheckoutService {
   readonly #deps: CheckoutDeps;
 
@@ -205,7 +159,6 @@ export class CheckoutService {
       }
     }
 
-    this.#sendConfirmation(result, body.email);
     return result;
   }
 
@@ -271,7 +224,7 @@ export class CheckoutService {
           include: { district: { include: { division: true } } },
         });
         if (!upazila) throw checkoutErrors.invalidLocation();
-        const variants = await loadVariants(
+        const variants = await loadOrderVariants(
           tx,
           items.map((i) => i.variantId),
         );
@@ -338,80 +291,25 @@ export class CheckoutService {
           },
         });
 
-        // 7. The order, with its own snapshot of the customer, address and items (build rule 4).
-        const orderNumber = newOrderNumber();
-        const order = await tx.order.create({
-          data: {
-            orderNumber,
-            lookupTokenHash: links.hash(links.token(orderNumber)),
-            channel: 'STOREFRONT',
-            userId,
-            customerId: customer.id,
-            paymentMethod: 'COD',
-            customerName: name,
-            customerPhone: phone,
-            customerEmail: email,
-            division: upazila.district.division.name,
-            district: upazila.district.name,
-            upazila: upazila.name,
-            addressLine: body.addressLine.trim(),
-            deliveryInstructions: blankToNull(body.deliveryInstructions),
-            districtId: upazila.districtId,
-            upazilaId: upazila.id,
-            subtotal: priced.subtotal,
-            deliveryFee: priced.deliveryFee,
-            discountTotal: priced.discountTotal,
-            total: priced.total,
-            riskScore: risk.score,
-            riskReasons: risk.reasons,
-            needsPhoneConfirm: risk.needsPhoneConfirm,
-            placedAt: at,
-            items: {
-              create: priced.lines.map((line) => {
-                const variant = variants.get(line.variantId);
-                return {
-                  variantId: line.variantId,
-                  productName: line.productName,
-                  productSlug: variant?.productSlug ?? '',
-                  sku: line.sku,
-                  size: line.size,
-                  colour: line.colour,
-                  imageUrl: variant?.imageUrl ?? null,
-                  originalUnitPrice: line.originalUnitPrice,
-                  unitPrice: line.unitPrice,
-                  discount: line.discount,
-                  qty: line.qty,
-                  printFee: line.printFee,
-                  lineTotal: line.lineTotal,
-                };
-              }),
-            },
-            statusEvents: {
-              create: {
-                fromStatus: null,
-                toStatus: 'PENDING',
-                actorType: actor.type,
-                actorId: actor.id,
-              },
-            },
-            paymentEvents: {
-              create: {
-                fromStatus: null,
-                toStatus: 'UNPAID',
-                actorType: actor.type,
-                actorId: actor.id,
-              },
-            },
-          },
-        });
-
-        // 8. Reserve stock now (D-03). One conditional update per variant; throws if any is short.
-        await reserveStock(tx, {
-          orderId: order.id,
-          lines: priced.lines.map((l) => ({ variantId: l.variantId, qty: l.qty })),
+        // 7-8. The order with its own snapshot (build rule 4), and its stock reserved (D-03).
+        const order = await insertOrder(tx, links, {
+          channel: 'STOREFRONT',
           actor,
-          expiresAt: null,
+          userId,
+          customerId: customer.id,
+          createdById: null,
+          name,
+          phone,
+          email,
+          upazila,
+          addressLine: body.addressLine,
+          deliveryInstructions: body.deliveryInstructions,
+          priced,
+          variants,
+          risk,
+          placedAt: at,
         });
+        const { orderNumber } = order;
 
         // 9. Empty the cart and remember the result for repeated submits.
         await tx.cartItem.deleteMany({ where: { cartId } });
@@ -431,6 +329,8 @@ export class CheckoutService {
           where: { id: keyRow.id },
           data: { orderId: order.id, responseStatus: 201 },
         });
+        // 10. The confirmation email goes out from the job worker, retried if sending fails.
+        if (email) await enqueueJob(tx, 'email.order_confirmation', { orderId: order.id });
 
         return {
           orderNumber,
@@ -441,24 +341,6 @@ export class CheckoutService {
       },
       { timeout: 15_000 },
     );
-  }
-
-  #sendConfirmation(result: CheckoutResult, email: string | undefined): void {
-    if (!email || result.replayed) return;
-    const { prisma, mailer, logger, webOrigin } = this.#deps;
-    const url = `${webOrigin}/orders/track#${new URLSearchParams({ t: result.lookupToken }).toString()}`;
-    void prisma.order
-      .findUniqueOrThrow({
-        where: { orderNumber: result.orderNumber },
-        include: { items: { orderBy: { id: 'asc' } } },
-      })
-      .then((order) => mailer.send(orderConfirmationEmail(email, order, url)))
-      .catch((error: unknown) => {
-        logger.error(
-          { err: error, orderNumber: result.orderNumber },
-          'Order email could not be sent',
-        );
-      });
   }
 }
 

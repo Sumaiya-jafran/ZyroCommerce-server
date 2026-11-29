@@ -60,6 +60,8 @@ This log sits next to `docs/PRD.md`. The repo copy of `docs/PRD.md` is the sourc
 | Q-32 | When does an unconfirmed COD order release its stock? | Inventory rules | Assumed (default): auto-cancel after 48 hours, configurable (A-19) |
 | Q-33 | Storefront language | PRD silent | Assumed (default): English only for MVP |
 | Q-34 | Error tracking and uptime vendor | NFR Observability | Open; interface with a no-op adapter until chosen |
+| Q-35 | Which permission covers customer notes and blocking? The matrix only has "View customer details". | FR-15, permission matrix | Assumed (default): notes need full customer access; block and unblock need full customer access and Update orders (A-64) |
+| Q-36 | Do walk-in orders need delivery, or are they collected in the shop? | FR-11 | Assumed (default): manual orders (phone and walk-in) are delivered and pay the normal delivery fee; in-shop pickup is not in the MVP (A-66) |
 
 ## Assumptions
 
@@ -129,6 +131,14 @@ These hold until Sumaiya confirms or changes them. Each one is recorded here so 
 | A-60 | 2026-11-29 | The product CSV export (FR-13) has one row per size, prices in taka, a UTF-8 byte order mark so Excel shows Bangla correctly, and cells starting with `=`, `+`, `-`, `@`, tab or carriage return prefixed with `'` so spreadsheet formulas cannot run. CSV import is not part of M5. | Assumed |
 | A-61 | 2026-11-29 | Related products (FR-03): up to 4 published, in-stock products, closest first (same team, then same league, then same category, then most popular). The product page loads them after the product, and hides the section if none are found. | Assumed |
 | A-62 | 2026-11-29 | The storefront optimises product photos from the API's `/media` folder and from `NEXT_PUBLIC_MEDIA_URL`. Photos served from localhost (local development and docker compose) skip the optimiser, because Next.js refuses local addresses unless `dangerouslyAllowLocalIP` is on, which we keep off. | Assumed |
+| A-63 | 2026-11-29 | Staff with "View orders" but only limited customer access (inventory staff) see orders without the phone number, email, street address or upazila, and cannot search orders by phone (extends A-11). The phone check needs full customer access, because the staff member has to call. | Assumed |
+| A-64 | 2026-11-29 | Customer notes need full customer access. Blocking and unblocking need full customer access and Update orders, are audited, write block-list entries for the phone (and the email if chosen), and leave open orders unchanged (Q-35). | Assumed |
+| A-65 | 2026-11-29 | Phone check results: "Confirmed" records who confirmed and confirms the order; "No answer" is noted on the order and it stays in the queue (the 48-hour auto-cancel still applies); "They did not order" cancels it and releases stock. Each result is in the audit log and the order history. | Assumed |
+| A-66 | 2026-11-29 | Manual orders (FR-11) are priced on the server like checkout, use an idempotency key, reserve stock at creation, skip the phone check (staff spoke to the customer) but still record the risk score, and are refused for blocked phones or emails until the customer is unblocked. Walk-in orders are delivered like phone orders (Q-36). | Assumed |
+| A-67 | 2026-11-29 | Bulk status changes accept up to 100 orders; each order is checked and changed on its own, and the result lists the ones that could not move and why. | Assumed |
+| A-68 | 2026-11-29 | COD cash is recorded with "Cash received" only for a delivered order; it creates the payment record for the order total and marks it paid. Refunds (Record refunds permission, Q-21) can be partial, never exceed what was paid, and record the method (cash, bKash, Nagad or bank) and a reason. Marking an order returned puts its units into the returned-stock count for inspection. | Assumed |
+| A-69 | 2026-11-29 | Background work runs on the Postgres job queue (D-05): order confirmation emails are queued in the same transaction as the order and retried with growing delays (1 minute up to 6 hours, 8 tries). Stored job errors have email addresses and phone numbers removed. The worker also cancels unconfirmed COD orders after the `orders.autoCancelHours` setting (48), and deletes expired carts, idempotency keys and jobs finished more than 14 days ago. It runs as `npm run worker`, or inside the API with `RUN_WORKER_IN_API=true`. Sign-in and password emails still send directly (A-38) because their links hold secrets that must not be stored in the queue. | Assumed |
+| A-70 | 2026-11-29 | The return window is the `orders.returnWindowDays` setting (default 7 days after delivery, Q-26). An order delivered longer ago cannot be marked returned. | Assumed |
 
 ## Decisions
 

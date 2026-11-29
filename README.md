@@ -4,7 +4,7 @@ The Express and TypeScript API for ZyroCommerce, a jersey shop with a storefront
 
 Requirements are in [`docs/PRD.md`](docs/PRD.md), which is the source of truth. Assumptions, open questions and deviations are in [`docs/decisions.md`](docs/decisions.md).
 
-> Status: Milestone 5 (admin catalogue and inventory). Done: domain core (M1), sign-in (M2), catalogue and delivery fees (M3), cart and COD checkout (M4), admin products, photos and stock (M5). Next: admin orders, customers and the job worker (M6).
+> Status: Milestone 6 (admin orders and customers). Done: domain core (M1), sign-in (M2), catalogue and delivery fees (M3), cart and COD checkout (M4), admin products, photos and stock (M5), admin orders, customers, fraud checks and the job worker (M6). Next: courier (mock adapter, M7).
 
 ## Stack
 
@@ -187,6 +187,21 @@ Admin routes need a staff sign-in and the named permission; every change of pric
 | `GET /catalog/products/:slug/related`                                                                                                           | anyone          | Up to 4 related in-stock products                                         |
 
 Photos are stored by `src/modules/media/storage.ts` (local disk now; an S3-compatible store is planned, see A-56 and Q-27).
+
+## Admin orders, customers and the job worker
+
+| Route                                                                                              | Permission                                      | What                                                                                               |
+| -------------------------------------------------------------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `GET /admin/orders` (`q`, `status`, `queue=phone-confirm`), `GET /admin/orders/:id`                | View orders                                     | List, search, phone-check queue, details with history. Phone and address need full customer access |
+| `POST /admin/orders/:id/status`, `POST /admin/orders/bulk-status`                                  | Update orders                                   | One or many status changes (cancelling needs a reason)                                             |
+| `POST /admin/orders/:id/phone-check`                                                               | Update orders + full customer access            | Result of calling a risky order's customer                                                         |
+| `POST /admin/orders/:id/cash-received`                                                             | Update orders                                   | COD cash for a delivered order                                                                     |
+| `POST /admin/orders/:id/refunds`                                                                   | Record refunds                                  | Partial or full refunds                                                                            |
+| `GET /admin/orders/variant-search`, `POST /admin/orders/manual/quote`, `POST /admin/orders/manual` | Create manual orders                            | Phone and walk-in orders                                                                           |
+| `GET /admin/customers`, `GET /admin/customers/:id`                                                 | View customers (limited or full)                | Customers with orders and notes                                                                    |
+| `POST /admin/customers/:id/notes`, `.../block`, `.../unblock`                                      | Full customer access (+ Update orders to block) | Notes and the block list                                                                           |
+
+The job worker (`src/worker.ts`, `npm run worker`; or `RUN_WORKER_IN_API=true`) sends queued order emails with retries, cancels COD orders not confirmed within 48 hours, and cleans up expired carts, keys and old jobs. Several workers can run at once (jobs are claimed with `FOR UPDATE SKIP LOCKED`). Docker compose starts one.
 
 ## Domain rules and where they live
 

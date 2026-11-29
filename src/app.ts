@@ -14,6 +14,8 @@ import { mountAuthRoutes } from './modules/auth/routes.js';
 import type { AuthServices } from './modules/auth/services.js';
 import { addressesRouter } from './modules/account/addresses.js';
 import { adminCatalogRouter, adminInventoryRouter } from './modules/admin-catalog/routes.js';
+import { adminCustomersRouter } from './modules/admin-customers/routes.js';
+import { adminOrdersRouter } from './modules/admin-orders/routes.js';
 import { cartRouter } from './modules/cart/routes.js';
 import { catalogRouter } from './modules/catalog/routes.js';
 import { checkoutRouter } from './modules/checkout/routes.js';
@@ -101,10 +103,7 @@ export function createApp(deps: AppDeps): App {
       const checkout = new CheckoutService({
         prisma,
         limiter: auth.limiter,
-        mailer: auth.mailer,
-        logger: auth.logger,
         links,
-        webOrigin: auth.config.webOrigin,
         now: auth.now,
       });
       app.use('/admin/settings', settings.admin);
@@ -116,6 +115,8 @@ export function createApp(deps: AppDeps): App {
       if (deps.media)
         app.use('/admin/catalog', adminCatalogRouter(registry, prisma, auth, deps.media));
       app.use('/admin/inventory', adminInventoryRouter(registry, prisma));
+      app.use('/admin/orders', adminOrdersRouter(registry, prisma, auth, links));
+      app.use('/admin/customers', adminCustomersRouter(registry, prisma, auth));
     }
   }
   deps.extraRoutes?.(app, registry);
