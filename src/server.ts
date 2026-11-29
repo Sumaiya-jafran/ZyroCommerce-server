@@ -1,10 +1,15 @@
 import { createApp } from './app.js';
-import { createAuth, createCouriers, createMailer, createRateLimiter } from './bootstrap.js';
+import {
+  createAuth,
+  createCouriers,
+  createMailer,
+  createMediaStorage,
+  createRateLimiter,
+} from './bootstrap.js';
 import { loadEnv } from './config/env.js';
 import { createLogger } from './lib/logger.js';
 import { createPrisma, isDatabaseUp } from './lib/prisma.js';
 import { JobWorker } from './modules/jobs/worker.js';
-import { LocalDiskStorage } from './modules/media/storage.js';
 import { OrderLinkCodec } from './modules/orders/identifiers.js';
 import { VERSION } from './version.js';
 
@@ -30,10 +35,7 @@ function main(): void {
     health: { version: VERSION, checkDatabase: () => isDatabaseUp(prisma) },
     auth,
     prisma,
-    media: new LocalDiskStorage(
-      env.UPLOAD_DIR,
-      env.MEDIA_PUBLIC_URL ?? `${env.API_PUBLIC_URL}/media`,
-    ),
+    media: createMediaStorage(env),
   });
 
   const worker = env.RUN_WORKER_IN_API

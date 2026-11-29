@@ -52,7 +52,7 @@ This log sits next to `docs/PRD.md`. The repo copy of `docs/PRD.md` is the sourc
 | Q-24 | Delivery fee rules and amounts | FR-16 | Decided: 80 Taka Dhaka district, 130 Taka elsewhere, editable in admin (D-06) |
 | Q-25 | Minimum and maximum order quantities | PRD silent | Assumed (default) (A-16) |
 | Q-26 | Return window | FR-20 | Assumed (default): 7 days after delivery, a setting; policy text needed from the client |
-| Q-27 | Production image storage | NFR Uploads | Assumed (default): S3-compatible bucket behind an interface; local disk in dev |
+| Q-27 | Production image storage | NFR Uploads | Assumed (default): S3-compatible bucket behind an interface; local disk in dev. Built (A-86); provider still to choose |
 | Q-28 | Source for the division, district and upazila list | FR-06 | Decided: BBS data via nuhil/bangladesh-geocode (D-07) |
 | Q-29 | Is `docker compose up` in the server repo the one command? | Build brief | Assumed (default): yes |
 | Q-30 | Is email required for guest checkout? | FR-06, Guest checkout | Assumed (default): optional (A-14) |
@@ -153,6 +153,9 @@ These hold until Sumaiya confirms or changes them. Each one is recorded here so 
 | A-82 | 2026-11-29 | The audit log viewer needs Manage staff (admin only by default), because it shows what every staff member changed. Personal details stay redacted in audit entries, including shop contact settings. | Assumed |
 | A-83 | 2026-11-29 | Settings (FR-16) cover the shop profile, Cash on Delivery on or off (off pauses storefront checkout; staff can still take manual orders), order confirmation emails on or off, an address for new-order alerts (order number, total and link only), order limits, auto-cancel hours, return window, the high-value risk amount, largest photo size, and the courier sandbox or live switch. Every change is one audit entry. | Assumed |
 | A-84 | 2026-11-29 | The courier sandbox switch is stored now and will be read by the real courier adapter; the test courier ignores it. | Assumed |
+| A-85 | 2026-11-29 | The storefront sends a Content Security Policy: scripts, styles and fonts only from the site itself, images and API calls only to the API and photo hosts, no framing, no plugins. Scripts keep 'unsafe-inline' because Next.js uses inline bootstrap scripts and a per-request nonce would make every page dynamic. HSTS and upgrade-insecure-requests are sent when the site URL is https. | Assumed |
+| A-86 | 2026-11-29 | S3-compatible photo storage is built (Q-27): `MEDIA_STORAGE=s3` with `S3_BUCKET`, `S3_REGION`, optional `S3_ENDPOINT` (Cloudflare R2, MinIO) and `MEDIA_PUBLIC_URL`; access keys come from the standard AWS variables or the host's role. Which provider to use is still open. Local disk stays the default for development. | Assumed |
+| A-87 | 2026-11-29 | Playwright end-to-end tests (client repo, `npm run e2e`) run against a running stack with the demo catalogue, on a phone and a desktop screen. They are not in CI yet, because CI would need both repositories and a database together; they are run before each release. Admin tests need `E2E_ADMIN_EMAIL` and `E2E_ADMIN_PASSWORD`. The checkout limit (10 per IP per 10 minutes) applies to test runs too. | Assumed |
 
 ## Decisions
 

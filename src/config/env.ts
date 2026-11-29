@@ -31,6 +31,17 @@ const EnvSchema = z
     MAIL_FROM: z.string().min(3).default('ZyroCommerce <no-reply@zyrocommerce.local>'),
     /** Folder for uploaded product images (local disk storage, Q-27). */
     UPLOAD_DIR: z.string().min(1).default('uploads'),
+    /** Where product photos go: local disk (UPLOAD_DIR) or an S3-compatible bucket (Q-27). */
+    MEDIA_STORAGE: z.enum(['local', 's3']).default('local'),
+    S3_BUCKET: z.string().min(3).max(63).optional(),
+    /** AWS region, or "auto" for Cloudflare R2. */
+    S3_REGION: z.string().min(2).default('auto'),
+    /** For R2, MinIO and other S3-compatible services; leave empty for AWS S3. */
+    S3_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
+    S3_FORCE_PATH_STYLE: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
     /** Public base URL for uploaded images. Defaults to API_PUBLIC_URL + /media. */
     MEDIA_PUBLIC_URL: z.url({ protocol: /^https?$/ }).optional(),
     /** Also run the job worker inside the API process (one-server hosting). Default: separate process. */
@@ -73,6 +84,17 @@ const EnvSchema = z
         path: ['RESEND_API_KEY'],
         message: 'required when MAIL_DRIVER is resend',
       });
+    }
+    if (env.MEDIA_STORAGE === 's3') {
+      for (const key of ['S3_BUCKET', 'MEDIA_PUBLIC_URL'] as const) {
+        if (env[key] === undefined) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: 'required when MEDIA_STORAGE is s3',
+          });
+        }
+      }
     }
     if (env.NODE_ENV !== 'production') return;
     if (env.AUTH_SECRET.startsWith('change-me')) {

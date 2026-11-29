@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto';
 
+import { S3Client } from '@aws-sdk/client-s3';
 import { createClient, type RedisClientType } from 'redis';
 
 import type { Env } from './config/env.js';
@@ -10,6 +11,7 @@ import { GoogleOAuthClient } from './modules/auth/google.js';
 import { createAuthServices, type AuthServices } from './modules/auth/services.js';
 import type { CourierAdapter, CourierRegistry } from './modules/courier/adapter.js';
 import { MockCourier } from './modules/courier/mock.js';
+import { LocalDiskStorage, S3Storage, type ImageStorage } from './modules/media/storage.js';
 import { MemoryMailer, ResendMailer, SmtpMailer, type Mailer } from './modules/mail/mailer.js';
 
 export function createMailer(env: Env): Mailer {
@@ -101,4 +103,28 @@ export function createCouriers(env: Env): CourierRegistry {
     adapters.push(new MockCourier(secret));
   }
   return new Map(adapters.map((a) => [a.provider, a]));
+}
+
+/**
+ * Product photo storage (Q-27). For S3 the access keys come from the standard AWS variables
+ * (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY) or the host's role; this app never reads them itself.
+ */
+export function createMediaStorage(env: Env): ImageStorage {
+  if (env.MEDIA_STORAGE === 's3') {
+    const client = new S3Client({
+      region: env.S3_REGION,
+      ...(env.S3_ENDPOINT ? { endpoint: env.S3_ENDPOINT } : {}),
+      forcePathStyle: env.S3_FORCE_PATH_STYLE,
+    });
+    // env validation guarantees both are set for s3.
+    return new S3Storage({
+      client,
+      bucket: env.S3_BUCKET ?? '',
+      publicBaseUrl: env.MEDIA_PUBLIC_URL ?? '',
+    });
+  }
+  return new LocalDiskStorage(
+    env.UPLOAD_DIR,
+    env.MEDIA_PUBLIC_URL ?? `${env.API_PUBLIC_URL}/media`,
+  );
 }
