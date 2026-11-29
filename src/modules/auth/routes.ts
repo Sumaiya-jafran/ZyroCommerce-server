@@ -31,18 +31,11 @@ import {
   TokenInput,
 } from './schemas.js';
 import type { AuthServices } from './services.js';
+import { clientIp, requestId } from '../../http/client-ip.js';
 import type { IssuedSession } from './session-service.js';
-
-function clientIp(req: Request): string {
-  return req.ip ?? 'unknown';
-}
 
 function userAgent(req: Request): string | undefined {
   return req.get('user-agent');
-}
-
-function requestId(req: Request): string | undefined {
-  return typeof req.id === 'string' ? req.id : undefined;
 }
 
 export function mountAuthRoutes(app: Express, registry: RouteRegistry, auth: AuthServices): void {

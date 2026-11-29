@@ -40,6 +40,9 @@ export interface AuthServices {
   google: GoogleOAuth | null;
   oauthState: OAuthStateCodec;
   limiter: RateLimiter;
+  /** Shared with other modules that send email (order confirmations). */
+  mailer: Mailer;
+  logger: Logger;
   now: () => Date;
 }
 
@@ -69,6 +72,8 @@ export function createAuthServices(deps: AuthDeps): AuthServices {
     google: deps.google,
     oauthState: new OAuthStateCodec(deps.config.secret),
     limiter: deps.limiter,
+    mailer: deps.mailer,
+    logger: deps.logger,
     now,
   };
 }

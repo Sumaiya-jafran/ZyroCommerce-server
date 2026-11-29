@@ -80,3 +80,12 @@ export function readCookie(req: Request, name: string): string | undefined {
   const value = cookies?.[name];
   return typeof value === 'string' && value.length > 0 && value.length <= 4096 ? value : undefined;
 }
+
+/** Guest cart cookie: a random token whose hash finds the cart (src/modules/cart). */
+export function cartCookieName(secure: boolean): string {
+  return secure ? '__Host-zc_cart' : 'zc_cart';
+}
+
+export function cartCookieOptions(secure: boolean, maxAgeMs?: number): CookieOptions {
+  return base(secure, '/', maxAgeMs);
+}

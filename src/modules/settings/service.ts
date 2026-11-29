@@ -22,6 +22,8 @@ export const SETTING_SCHEMAS = {
     .string()
     .regex(/^880\d{10}$/)
     .nullable(),
+  /** Orders at or above this total (paisa) score HIGH_VALUE in the risk check (A-17). Null = off. */
+  'risk.highValueThreshold': Money.nullable(),
 } as const;
 
 export type SettingKey = keyof typeof SETTING_SCHEMAS;
@@ -32,6 +34,7 @@ export const SETTING_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
   'order.maxQtyPerVariant': 5,
   'order.maxItemsPerOrder': 20,
   'shop.whatsappNumber': null,
+  'risk.highValueThreshold': 1_000_000,
 };
 
 export async function getSetting<K extends SettingKey>(

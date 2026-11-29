@@ -148,6 +148,27 @@ npm run db:seed -- --demo  # also a demo catalogue of 12 invented jerseys (refus
 - **Locations:** 8 divisions, 64 districts, 495 upazilas and 12 city corporations, with Bangla names, from the Bangladesh Bureau of Statistics via [nuhil/bangladesh-geocode](https://github.com/nuhil/bangladesh-geocode) (MIT). Source and licence: `prisma/seed-data/README.md`. Served at `GET /locations`. Seeding upserts by id and is safe to rerun.
 - **Delivery fees:** the seed creates 80 Taka for Dhaka district and 130 Taka for all other districts, only when no fees exist yet, so it never overwrites the owner's values. Sources: `docs/decisions.md` D-06. Owners change them in Admin > Settings > Delivery fees (`PUT /admin/settings/delivery`, needs `SETTINGS_MANAGE`, audited). Shoppers see them through `GET /shop/info`.
 
+## Cart, checkout and orders
+
+| Route                                                          | Who      | What                                                                             |
+| -------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------- |
+| `GET /cart?districtId=`                                        | anyone   | The cart with live prices and stock; with a district, the delivery fee and total |
+| `POST /cart/items`, `PUT/DELETE /cart/items/:variantId`        | anyone   | Change the cart (CSRF header required)                                           |
+| `POST /checkout`                                               | anyone   | Place a Cash on Delivery order from the cart                                     |
+| `POST /orders/lookup`                                          | anyone   | Track an order by its link token, or by order number and phone                   |
+| `GET /account/orders`, `GET /account/orders/:orderNumber`      | customer | Order history                                                                    |
+| `GET/POST /account/addresses`, `DELETE /account/addresses/:id` | customer | Saved addresses                                                                  |
+
+How checkout keeps the rules (`src/modules/checkout/service.ts`), all in one transaction:
+
+1. Claims the request's `idempotencyKey`. A repeated submit returns the first order; the same key with a different request is refused.
+2. Locks the cart, then prices it on the server (`src/domain/pricing.ts`). If the total differs from `expectedTotal`, it stops with `409 PRICE_CHANGED`.
+3. Rejects blocked phones and emails, and scores risk (`src/domain/risk.ts`).
+4. Creates the order with its own copy of the customer, address and items.
+5. Reserves stock with one conditional update per variant (an `InventoryMovement` for each), then empties the cart.
+
+Guests track orders with the link in the confirmation email (the secret is in the URL fragment) or with order number plus phone. Phone numbers are stored as `+8801XXXXXXXXX` (`src/domain/phone.ts`).
+
 ## Domain rules and where they live
 
 | Rule                                                                                   | Code                                   | Database backstop                                                       |

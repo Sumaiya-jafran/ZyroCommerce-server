@@ -193,31 +193,38 @@ model District {
 }
 
 model Upazila {
-  id                Int      @id
+  id                Int       @id
   name              String
   bnName            String?
   /// City corporations (Dhaka North, Chattogram, ...) are listed alongside upazilas.
-  isCityCorporation Boolean  @default(false)
+  isCityCorporation Boolean   @default(false)
   districtId        Int
-  district          District @relation(fields: [districtId], references: [id])
+  district          District  @relation(fields: [districtId], references: [id])
+  addresses         Address[]
 
   @@unique([districtId, name])
 }
 
 model Address {
-  id            String   @id @default(uuid(7)) @db.Uuid
-  userId        String   @db.Uuid
-  label         String?
-  recipientName String
-  phone         String
-  division      String
-  district      String
-  upazila       String
-  line          String
-  isDefault     Boolean  @default(false)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  user          User     @relation(fields: [userId], references: [id])
+  id                   String   @id @default(uuid(7)) @db.Uuid
+  userId               String   @db.Uuid
+  label                String?
+  recipientName        String
+  phone                String
+  division             String
+  district             String
+  upazila              String
+  /// The chosen upazila or city corporation; its district and division follow from it.
+  upazilaId            Int
+  line                 String
+  deliveryInstructions String?
+  isDefault            Boolean  @default(false)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  upazilaRef           Upazila  @relation(fields: [upazilaId], references: [id])
+
+  @@index([userId])
 }
 
 // ---------- Catalogue ----------
@@ -489,6 +496,9 @@ model Order {
   upazila              String
   addressLine          String
   deliveryInstructions String?
+  /// Location ids at order time, for delivery fees, courier booking and reports. Display uses the names above.
+  districtId           Int?
+  upazilaId            Int?
 
   // Money in paisa; CHECK (total = subtotal + delivery_fee - discount_total), all >= 0
   subtotal      Int

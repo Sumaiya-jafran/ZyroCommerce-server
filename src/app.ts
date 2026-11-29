@@ -12,7 +12,13 @@ import { createRequestLogger, REQUEST_ID_HEADER } from './middleware/request-log
 import { CSRF_HEADER } from './modules/auth/csrf.js';
 import { mountAuthRoutes } from './modules/auth/routes.js';
 import type { AuthServices } from './modules/auth/services.js';
+import { addressesRouter } from './modules/account/addresses.js';
+import { cartRouter } from './modules/cart/routes.js';
 import { catalogRouter } from './modules/catalog/routes.js';
+import { checkoutRouter } from './modules/checkout/routes.js';
+import { CheckoutService } from './modules/checkout/service.js';
+import { OrderLinkCodec } from './modules/orders/identifiers.js';
+import { accountOrdersRouter, orderLookupRouter } from './modules/orders/routes.js';
 import { healthRouter, type HealthDeps } from './modules/health/routes.js';
 import { locationsRouter } from './modules/locations/routes.js';
 import { settingsRouters } from './modules/settings/routes.js';
@@ -68,7 +74,25 @@ export function createApp(deps: AppDeps): App {
     app.use('/locations', locationsRouter(registry, deps.prisma));
     const settings = settingsRouters(registry, deps.prisma);
     app.use('/shop', settings.shop);
-    if (deps.auth) app.use('/admin/settings', settings.admin);
+    if (deps.auth) {
+      const { auth, prisma } = deps;
+      const links = new OrderLinkCodec(auth.config.secret);
+      const checkout = new CheckoutService({
+        prisma,
+        limiter: auth.limiter,
+        mailer: auth.mailer,
+        logger: auth.logger,
+        links,
+        webOrigin: auth.config.webOrigin,
+        now: auth.now,
+      });
+      app.use('/admin/settings', settings.admin);
+      app.use('/cart', cartRouter(registry, prisma, auth));
+      app.use('/checkout', checkoutRouter(registry, prisma, auth, checkout));
+      app.use('/orders', orderLookupRouter(registry, prisma, auth, links));
+      app.use('/account', accountOrdersRouter(registry, prisma));
+      app.use('/account', addressesRouter(registry, prisma));
+    }
   }
   deps.extraRoutes?.(app, registry);
 

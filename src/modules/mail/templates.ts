@@ -45,3 +45,47 @@ export function passwordResetEmail(to: string, url: string, minutes: number): Ma
     html: layout('Reset your password', [intro, ignore], { label: 'Choose a new password', url }),
   };
 }
+
+function taka(paisa: number): string {
+  const amount = paisa / 100;
+  return `Tk ${amount.toLocaleString('en-US', { minimumFractionDigits: paisa % 100 === 0 ? 0 : 2 })}`;
+}
+
+export interface ConfirmationOrder {
+  orderNumber: string;
+  customerName: string;
+  subtotal: number;
+  deliveryFee: number;
+  total: number;
+  items: { productName: string; size: string; colour: string; qty: number; lineTotal: number }[];
+}
+
+/**
+ * Order confirmation (A-14: sent only when the shopper gave an email). The tracking link carries
+ * the order's secret in the URL fragment, which browsers never send to a server.
+ */
+export function orderConfirmationEmail(
+  to: string,
+  order: ConfirmationOrder,
+  trackUrl: string,
+): MailMessage {
+  const lines = order.items.map(
+    (item) =>
+      `${String(item.qty)} x ${item.productName} (${item.size}, ${item.colour}): ${taka(item.lineTotal)}`,
+  );
+  const totals = [
+    `Items: ${taka(order.subtotal)}`,
+    `Delivery: ${taka(order.deliveryFee)}`,
+    `Total to pay on delivery: ${taka(order.total)}`,
+  ];
+  const intro = `Thank you, ${order.customerName}. We have received your order ${order.orderNumber}. You pay in cash when it is delivered. We will call or message you before it ships.`;
+  return {
+    to,
+    subject: `Your ${SHOP_NAME} order ${order.orderNumber}`,
+    text: `${intro}\n\n${lines.join('\n')}\n\n${totals.join('\n')}\n\nTrack your order: ${trackUrl}\n`,
+    html: layout(`Order ${order.orderNumber} received`, [intro, ...lines, ...totals], {
+      label: 'Track your order',
+      url: trackUrl,
+    }),
+  };
+}

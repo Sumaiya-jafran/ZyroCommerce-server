@@ -122,6 +122,8 @@ export async function browser(app: Express) {
       const req = agent.post(path).set('x-csrf-token', csrfToken).set('origin', WEB_ORIGIN);
       return body === undefined ? req : req.send(body);
     },
+    put: (path: string, body: object) =>
+      agent.put(path).set('x-csrf-token', csrfToken).set('origin', WEB_ORIGIN).send(body),
     del: (path: string) =>
       agent.delete(path).set('x-csrf-token', csrfToken).set('origin', WEB_ORIGIN),
     get: (path: string) => agent.get(path),
