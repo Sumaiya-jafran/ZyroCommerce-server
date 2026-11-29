@@ -89,3 +89,32 @@ export function orderConfirmationEmail(
     }),
   };
 }
+
+/** A new staff account: the link sets the first password (same page as a password reset). */
+export function staffInviteEmail(to: string, url: string, hours: number): MailMessage {
+  const intro = `An account has been made for you in the ${SHOP_NAME} admin. Choose a password to start. The link works once and expires in ${String(hours)} hours.`;
+  const ignore = 'If you were not expecting this, ignore this email.';
+  return {
+    to,
+    subject: `Your ${SHOP_NAME} admin account`,
+    text: `${intro}\n\n${url}\n\n${ignore}\n`,
+    html: layout('Welcome to the admin', [intro, ignore], { label: 'Choose a password', url }),
+  };
+}
+
+/** New storefront order, for the shop. Customer details stay in the admin (privacy NFR). */
+export function newOrderAlertEmail(
+  to: string,
+  order: { orderNumber: string; total: number; district: string; itemCount: number; url: string },
+): MailMessage {
+  const line = `Order ${order.orderNumber}: ${String(order.itemCount)} item${order.itemCount === 1 ? '' : 's'}, ${taka(order.total)} cash on delivery, to ${order.district}.`;
+  return {
+    to,
+    subject: `New order ${order.orderNumber} (${taka(order.total)})`,
+    text: `${line}
+
+${order.url}
+`,
+    html: layout('New order', [line], { label: 'Open the order', url: order.url }),
+  };
+}

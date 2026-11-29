@@ -152,6 +152,8 @@ export async function browser(app: Express) {
     },
     put: (path: string, body: object) =>
       agent.put(path).set('x-csrf-token', csrfToken).set('origin', WEB_ORIGIN).send(body),
+    patch: (path: string, body: object) =>
+      agent.patch(path).set('x-csrf-token', csrfToken).set('origin', WEB_ORIGIN).send(body),
     del: (path: string) =>
       agent.delete(path).set('x-csrf-token', csrfToken).set('origin', WEB_ORIGIN),
     get: (path: string) => agent.get(path),

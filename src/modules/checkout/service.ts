@@ -60,6 +60,12 @@ const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const checkoutErrors = {
+  paused: () =>
+    new AppError(
+      409,
+      'CHECKOUT_PAUSED',
+      'The shop is not taking orders online right now. Please try again later or contact us.',
+    ),
   invalidPhone: () =>
     new AppError(
       422,
@@ -141,6 +147,9 @@ export class CheckoutService {
     const earlier = await this.#replay(body.idempotencyKey, hash);
     if (earlier) return earlier;
     if (!input.cartId) throw checkoutErrors.emptyCart();
+    // Cash on Delivery switched off in settings (FR-16): the only payment method, so checkout pauses.
+    if (!(await getSetting(this.#deps.prisma, 'payments.codEnabled')))
+      throw checkoutErrors.paused();
 
     let result: CheckoutResult | undefined;
     let attempts = 0;
@@ -331,6 +340,9 @@ export class CheckoutService {
         });
         // 10. The confirmation email goes out from the job worker, retried if sending fails.
         if (email) await enqueueJob(tx, 'email.order_confirmation', { orderId: order.id });
+        if (await getSetting(tx, 'notifications.newOrderEmail')) {
+          await enqueueJob(tx, 'email.new_order_alert', { orderId: order.id });
+        }
 
         return {
           orderNumber,

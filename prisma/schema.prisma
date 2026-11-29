@@ -532,6 +532,7 @@ model Order {
   shipments     Shipment[]
 
   @@index([status, placedAt])
+  @@index([placedAt])
   @@index([customerPhone])
   @@index([needsPhoneConfirm, phoneConfirmedAt])
 }
@@ -554,6 +555,8 @@ model OrderItem {
   printFee          Int     @default(0) // Release 2 placeholder
   lineTotal         Int // CHECK (line_total = unit_price * qty + print_fee - discount)
   order             Order   @relation(fields: [orderId], references: [id])
+
+  @@index([orderId])
 }
 
 /// Append-only timelines (UPDATE/DELETE blocked by trigger).
@@ -741,4 +744,5 @@ model AuditLog {
 
   @@index([entity, entityId])
   @@index([actorId, createdAt])
+  @@index([createdAt])
 }

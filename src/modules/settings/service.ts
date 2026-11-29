@@ -30,6 +30,19 @@ export const SETTING_SCHEMAS = {
   'orders.autoCancelHours': z.number().int().min(1).max(720),
   /** Days after delivery during which an order can be marked returned (Q-26). */
   'orders.returnWindowDays': z.number().int().min(0).max(365),
+  /** Shop profile (FR-16), shown in the storefront footer and on invoices. */
+  'shop.name': z.string().trim().min(1).max(80),
+  'shop.contactPhone': z.string().trim().max(30).nullable(),
+  'shop.contactEmail': z.email().max(254).nullable(),
+  'shop.address': z.string().trim().max(300).nullable(),
+  /** Cash on Delivery on or off (FR-16). Off pauses storefront checkout; staff can still take manual orders. */
+  'payments.codEnabled': z.boolean(),
+  /** Email the shopper an order confirmation (when they gave an email). */
+  'notifications.customerOrderEmail': z.boolean(),
+  /** Where new storefront orders are announced. Null = no announcement. */
+  'notifications.newOrderEmail': z.email().max(254).nullable(),
+  /** Courier sandbox switch (PRD integrations). Real courier adapters read it; the test courier ignores it. */
+  'courier.mode': z.enum(['sandbox', 'live']),
 } as const;
 
 export type SettingKey = keyof typeof SETTING_SCHEMAS;
@@ -44,6 +57,14 @@ export const SETTING_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
   'uploads.maxImageBytes': 5_000_000,
   'orders.autoCancelHours': 48,
   'orders.returnWindowDays': 7,
+  'shop.name': 'ZyroCommerce',
+  'shop.contactPhone': null,
+  'shop.contactEmail': null,
+  'shop.address': null,
+  'payments.codEnabled': true,
+  'notifications.customerOrderEmail': true,
+  'notifications.newOrderEmail': null,
+  'courier.mode': 'sandbox',
 };
 
 export async function getSetting<K extends SettingKey>(
@@ -189,4 +210,75 @@ function summarise(settings: DeliverySettings): Record<string, unknown> {
       fee: r.fee,
     })),
   };
+}
+
+/** Keys staff change on the general settings page (delivery fees have their own page). */
+export const GENERAL_SETTING_KEYS = [
+  'shop.name',
+  'shop.contactPhone',
+  'shop.contactEmail',
+  'shop.address',
+  'shop.whatsappNumber',
+  'payments.codEnabled',
+  'notifications.customerOrderEmail',
+  'notifications.newOrderEmail',
+  'order.maxQtyPerVariant',
+  'order.maxItemsPerOrder',
+  'orders.autoCancelHours',
+  'orders.returnWindowDays',
+  'risk.highValueThreshold',
+  'uploads.maxImageBytes',
+  'courier.mode',
+] as const satisfies readonly SettingKey[];
+
+export type GeneralSettingKey = (typeof GENERAL_SETTING_KEYS)[number];
+export type GeneralSettings = { [K in GeneralSettingKey]: SettingValue<K> };
+
+export async function getGeneralSettings(db: PrismaClient | Tx): Promise<GeneralSettings> {
+  const rows = await db.setting.findMany({ where: { key: { in: [...GENERAL_SETTING_KEYS] } } });
+  const byKey = new Map(rows.map((r) => [r.key, r.value]));
+  const result: Record<string, unknown> = {};
+  for (const key of GENERAL_SETTING_KEYS) {
+    const value = byKey.get(key);
+    const raw = typeof value === 'object' && value !== null && 'v' in value ? value.v : undefined;
+    const parsed = SETTING_SCHEMAS[key].safeParse(raw);
+    result[key] = value !== undefined && parsed.success ? parsed.data : SETTING_DEFAULTS[key];
+  }
+  return result as GeneralSettings;
+}
+
+/**
+ * Saves the changed general settings in one transaction with one audit entry listing the old and
+ * new values of each changed key (contact details are redacted in the audit trail).
+ */
+export async function updateGeneralSettings(
+  prisma: PrismaClient,
+  changes: Partial<GeneralSettings>,
+  actor: Actor,
+  requestId?: string,
+): Promise<GeneralSettings> {
+  return prisma.$transaction(async (tx) => {
+    const before = await getGeneralSettings(tx);
+    const changed: Partial<Record<GeneralSettingKey, { from: unknown; to: unknown }>> = {};
+    for (const key of GENERAL_SETTING_KEYS) {
+      if (!(key in changes)) continue;
+      const next = changes[key];
+      if (next === undefined || JSON.stringify(next) === JSON.stringify(before[key])) continue;
+      await putSetting(tx, key, next, actor);
+      changed[key] = { from: before[key], to: next };
+    }
+    const keys = Object.keys(changed);
+    if (keys.length > 0) {
+      await writeAudit(tx, {
+        actor,
+        action: 'settings.general.update',
+        entity: 'Setting',
+        entityId: 'general',
+        before: Object.fromEntries(keys.map((k) => [k, changed[k as GeneralSettingKey]?.from])),
+        after: Object.fromEntries(keys.map((k) => [k, changed[k as GeneralSettingKey]?.to])),
+        requestId: requestId ?? null,
+      });
+    }
+    return getGeneralSettings(tx);
+  });
 }

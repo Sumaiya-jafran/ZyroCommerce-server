@@ -4,7 +4,7 @@ The Express and TypeScript API for ZyroCommerce, a jersey shop with a storefront
 
 Requirements are in [`docs/PRD.md`](docs/PRD.md), which is the source of truth. Assumptions, open questions and deviations are in [`docs/decisions.md`](docs/decisions.md).
 
-> Status: Milestone 7 (courier). Done: domain core (M1), sign-in (M2), catalogue and delivery fees (M3), cart and COD checkout (M4), admin products, photos and stock (M5), admin orders, customers, fraud checks and the job worker (M6), courier booking, manual tracking ids and courier webhooks on a test courier (M7). Next: staff, settings, reports and audit log (M8).
+> Status: Milestone 8 (staff, settings, reports, audit log). Done: domain core (M1), sign-in (M2), catalogue and delivery fees (M3), cart and COD checkout (M4), admin products, photos and stock (M5), admin orders, customers, fraud checks and the job worker (M6), courier booking, manual tracking ids and courier webhooks on a test courier (M7), staff accounts, settings, reports with CSV and the audit log viewer (M8). Next: hardening (M9).
 
 ## Stack
 
@@ -263,6 +263,19 @@ Unexpected errors return `INTERNAL` with a generic message; the detail goes only
 ### Logging and personal data
 
 Logs never contain phone numbers, addresses, emails or tokens (`src/lib/redact.ts`). Keys such as `phone`, `email`, `address*`, `district`, `*token*` and `password*` are replaced with `[REDACTED]`, and free text is scrubbed of anything shaped like an email address or a Bangladeshi mobile number. Request logs record method, path without the query string, status and duration only. `console.*` is banned by lint.
+
+## Staff, settings, reports and audit
+
+| Route                                       | Permission                               | What                                                                                |
+| ------------------------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------- |
+| `/admin/staff`                              | Manage staff                             | Create (emailed invitation), permissions, switch off or on, activity                |
+| `GET/PATCH /admin/settings/general`         | Manage settings                          | Shop profile, Cash on Delivery switch, notifications, order rules, courier mode     |
+| `GET /admin/reports/kpis`, `/stock`         | Reports (limited)                        | Counts and the stock-out report; money only with full reports                       |
+| `GET /admin/reports/sales`, `/top-products` | Reports (full)                           | Sales by Bangladesh day and best sellers                                            |
+| `GET /admin/reports/*.csv`                  | As above (`orders.csv` also View orders) | CSV downloads; the orders file has phone and address only with full customer access |
+| `GET /admin/audit`                          | Manage staff                             | Audit log search by area, record, person and dates                                  |
+
+Report dates are Bangladesh days; `placedAt` is stored in UTC and converted in SQL (`src/modules/reports/service.ts`).
 
 ## Courier adapter
 

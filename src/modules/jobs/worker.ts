@@ -11,7 +11,8 @@ import type { PrismaClient } from '../../lib/prisma.js';
 import { retryBookingJob } from '../courier/service.js';
 import type { CourierRegistry } from '../courier/adapter.js';
 import type { Mailer } from '../mail/mailer.js';
-import { orderConfirmationEmail } from '../mail/templates.js';
+import { newOrderAlertEmail, orderConfirmationEmail } from '../mail/templates.js';
+import { getSetting } from '../settings/service.js';
 import type { OrderLinkCodec } from '../orders/identifiers.js';
 import { retryDelayMs, safeErrorText, type JobPayloads, type JobType } from './queue.js';
 import { autoCancelUnconfirmed, runHousekeeping } from './tasks.js';
@@ -61,6 +62,7 @@ export class JobWorker {
     this.#now = deps.now ?? (() => new Date());
     this.#handlers = {
       'email.order_confirmation': (p) => this.#sendOrderConfirmation(p.orderId),
+      'email.new_order_alert': (p) => this.#sendNewOrderAlert(p.orderId),
       'courier.book': (p, meta) => {
         if (!deps.couriers) return Promise.reject(new Error('No couriers configured'));
         return retryBookingJob(deps.prisma, deps.couriers, p.shipmentId, meta.lastAttempt);
@@ -162,8 +164,36 @@ export class JobWorker {
       include: { items: { orderBy: { id: 'asc' } } },
     });
     if (!order?.customerEmail) return; // nothing to send
+    if (!(await getSetting(prisma, 'notifications.customerOrderEmail'))) return; // switched off
     const token = links.token(order.orderNumber);
     const url = `${webOrigin}/orders/track#${new URLSearchParams({ t: token }).toString()}`;
     await mailer.send(orderConfirmationEmail(order.customerEmail, order, url));
+  }
+
+  /** Tells the shop about a new storefront order: number, total and a link, no customer details. */
+  async #sendNewOrderAlert(orderId: string): Promise<void> {
+    const { prisma, mailer, webOrigin } = this.#deps;
+    const to = await getSetting(prisma, 'notifications.newOrderEmail');
+    if (!to) return;
+    const order = await prisma.order.findUnique({
+      where: { id: orderId },
+      select: {
+        id: true,
+        orderNumber: true,
+        total: true,
+        district: true,
+        items: { select: { qty: true } },
+      },
+    });
+    if (!order) return;
+    await mailer.send(
+      newOrderAlertEmail(to, {
+        orderNumber: order.orderNumber,
+        total: order.total,
+        district: order.district,
+        itemCount: order.items.reduce((sum, i) => sum + i.qty, 0),
+        url: `${webOrigin}/admin/orders/${order.id}`,
+      }),
+    );
   }
 }

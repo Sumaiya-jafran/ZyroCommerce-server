@@ -17,6 +17,9 @@ import { addressesRouter } from './modules/account/addresses.js';
 import { adminCatalogRouter, adminInventoryRouter } from './modules/admin-catalog/routes.js';
 import { adminCustomersRouter } from './modules/admin-customers/routes.js';
 import { adminOrdersRouter } from './modules/admin-orders/routes.js';
+import { adminStaffRouter } from './modules/admin-staff/routes.js';
+import { auditRouter } from './modules/audit/routes.js';
+import { reportsRouter } from './modules/reports/routes.js';
 import { cartRouter } from './modules/cart/routes.js';
 import { catalogRouter } from './modules/catalog/routes.js';
 import type { CourierRegistry } from './modules/courier/adapter.js';
@@ -125,6 +128,9 @@ export function createApp(deps: AppDeps): App {
       app.use('/admin/inventory', adminInventoryRouter(registry, prisma));
       app.use('/admin/orders', adminOrdersRouter(registry, prisma, auth, links));
       app.use('/admin/customers', adminCustomersRouter(registry, prisma, auth));
+      app.use('/admin/staff', adminStaffRouter(registry, prisma, auth));
+      app.use('/admin/reports', reportsRouter(registry, prisma, auth.now));
+      app.use('/admin/audit', auditRouter(registry, prisma));
       if (deps.couriers) {
         app.use('/admin', adminCourierRouter(registry, prisma, deps.couriers, deps.logger));
       }
