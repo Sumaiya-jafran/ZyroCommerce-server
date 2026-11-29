@@ -12,10 +12,12 @@ import {
   resolveUnitPrice,
   type PricingSettings,
 } from '../../domain/pricing.js';
+import { applyOffers, type AppliedOffer } from '../../domain/offers.js';
 import { randomToken, sha256Hex } from '../../lib/crypto.js';
 import { AppError } from '../../lib/errors.js';
 import type { PrismaClient, Tx } from '../../lib/prisma.js';
 import { stockStatus, type StockStatus } from '../catalog/service.js';
+import { liveOfferOfProduct, loadLiveOffers, toOfferSummary, type OfferSummary } from '../offers/live.js';
 import { getDeliverySettings, getPricingSettings } from '../settings/service.js';
 
 /** Carts not touched for this long are ignored and later deleted. */
@@ -39,7 +41,12 @@ export interface CartLine {
   qty: number;
   unitPrice: number;
   originalUnitPrice: number;
+  /** Taken off this line by a live offer (A-97). */
+  discount: number;
+  /** unitPrice x qty - discount. */
   lineTotal: number;
+  /** The live offer this product is part of, even before it takes anything off. */
+  offer: OfferSummary | null;
   stockStatus: StockStatus;
   /** Set when this line cannot be ordered as it is; checkout is blocked until it is fixed. */
   issue: LineIssue | null;
@@ -48,8 +55,11 @@ export interface CartLine {
 export interface CartView {
   lines: CartLine[];
   itemCount: number;
-  /** Sum of lines without an issue. */
+  /** Sum of lines without an issue, before offers. */
   subtotal: number;
+  /** Offer savings on those lines. */
+  discountTotal: number;
+  offers: AppliedOffer[];
   /** Only when a district was given and the cart can be checked out. */
   deliveryFee: number | null;
   total: number | null;
@@ -278,7 +288,7 @@ export async function removeItem(
   await prisma.cartItem.deleteMany({ where: { cartId, variantId } });
 }
 
-const lineInclude = {
+const lineInclude = (now: Date) => ({
   variant: {
     include: {
       product: {
@@ -287,11 +297,12 @@ const lineInclude = {
             orderBy: [{ isPrimary: 'desc' as const }, { sortOrder: 'asc' as const }],
             take: 1,
           },
+          offers: liveOfferOfProduct(now),
         },
       },
     },
   },
-};
+});
 
 /**
  * The cart as the shopper should see it now: live prices, stock status and any problems. With a
@@ -300,6 +311,7 @@ const lineInclude = {
 export async function viewCart(
   db: PrismaClient | Tx,
   cartId: string | null,
+  now: Date,
   districtId?: number,
 ): Promise<CartView> {
   const settings = await getPricingSettings(db);
@@ -310,11 +322,12 @@ export async function viewCart(
   const items = cartId
     ? await db.cartItem.findMany({
         where: { cartId },
-        include: lineInclude,
+        include: lineInclude(now),
         orderBy: { id: 'asc' },
       })
     : [];
 
+  const productIds = new Map(items.map((item) => [item.variantId, item.variant.productId]));
   const lines: CartLine[] = items.map((item) => {
     const { variant } = item;
     const { product } = variant;
@@ -335,7 +348,9 @@ export async function viewCart(
       qty: item.qty,
       unitPrice: price.unitPrice,
       originalUnitPrice: price.originalUnitPrice,
+      discount: 0,
       lineTotal: price.unitPrice * item.qty,
+      offer: product.offers[0] ? toOfferSummary(product.offers[0].offer) : null,
       stockStatus: status,
       issue,
     };
@@ -343,6 +358,22 @@ export async function viewCart(
 
   const ok = lines.filter((line) => line.issue === null);
   const subtotal = ok.reduce((sum, line) => sum + line.lineTotal, 0);
+  // Offers only count lines that can be ordered, exactly as checkout prices them.
+  const offerResult = applyOffers(
+    ok.map((line) => ({
+      key: line.variantId,
+      productId: productIds.get(line.variantId) ?? '',
+      unitPrice: line.unitPrice,
+      qty: line.qty,
+    })),
+    ok.length > 0 ? await loadLiveOffers(db, now) : [],
+  );
+  for (const line of ok) {
+    const discount = offerResult.lines.get(line.variantId)?.discount ?? 0;
+    line.discount = discount;
+    line.lineTotal -= discount;
+  }
+  const discountTotal = offerResult.applied.reduce((sum, offer) => sum + offer.discount, 0);
   const itemCount = lines.reduce((sum, line) => sum + line.qty, 0);
   const canCheckout =
     lines.length > 0 &&
@@ -355,7 +386,7 @@ export async function viewCart(
     const delivery = await getDeliverySettings(db);
     try {
       deliveryFee = calculateDeliveryFee(
-        subtotal,
+        subtotal - discountTotal,
         districtId,
         delivery.rules,
         delivery.freeDeliveryThreshold,
@@ -369,8 +400,10 @@ export async function viewCart(
     lines,
     itemCount,
     subtotal,
+    discountTotal,
+    offers: offerResult.applied,
     deliveryFee,
-    total: deliveryFee === null ? null : subtotal + deliveryFee,
+    total: deliveryFee === null ? null : subtotal - discountTotal + deliveryFee,
     freeDeliveryThreshold: settings.freeDeliveryThreshold,
     limits,
     canCheckout,

@@ -67,6 +67,10 @@ Settings and payment configuration
 Yes
 No
 No
+Manage offers and coupons (Release 2)
+Yes
+No
+No
 Every permission is checked on the server for each API route, not only hidden in the interface.
 Scope and phases
 The MVP covers what a shop needs to take real orders safely. Features that depend on third-party access or add polish move to later releases.
@@ -77,7 +81,7 @@ MVP
 Storefront with search, filters, sorting, and out-of-stock handling; size and colour variants with per-variant stock; guest checkout and customer login with Google or email link; Cash on Delivery; order and payment lifecycle; stock reservation; admin products, orders, manual orders, customers, staff permissions, settings, basic reports, CSV export, and audit log; one courier integration plus manual tracking-ID entry; WhatsApp click-to-chat button; basic fraud control (phone confirmation and block list)
 Test orders pass end to end on staging, and the client signs off
 Release 2
-Additional courier providers, custom name and number printing, coupons, product reviews with moderation, wishlist, bulk order actions, CSV product import
+Additional courier providers, custom name and number printing, coupons, admin-created offers (bundles, buy X get Y, percent off) with banners and an end countdown, product reviews with moderation, wishlist, bulk order actions, CSV product import
 Client uses the admin for two weeks without support
 Release 3
 Email and SMS campaigns, multi-branch inventory, advanced analytics
@@ -173,6 +177,32 @@ Storefront
 Delivery, return, privacy, and terms pages
 P0
 P0 means required for the MVP.
+Functional requirements (Release 2): offers
+Added 2026-11-29 at the client's request (decisions.md D-12).
+ID
+Area
+Requirement
+Priority
+FR-R2-01
+Admin
+Staff with the "Manage offers and coupons" permission create, edit, publish, unpublish and archive offers from the admin panel. Each offer has a title, an optional description, an optional image banner, its products, a start time and an end time
+R2
+FR-R2-02
+Pricing
+Offer types: percent off (for example 50% off, or a year-end sale), buy X get Y at a percentage off (100% = free, for example buy one get one), and bundles of 2 or 3 different listed products for a fixed price. The server applies live offers automatically in the cart, at checkout and on manual orders, and copies each line's discount and offer name into the order
+R2
+FR-R2-03
+Storefront
+Live offers show an end countdown in the announcement bar and on the homepage (each can be switched off per offer), on their own offer page with the banner and products, and as a badge on product cards and product pages
+R2
+FR-R2-04
+Admin
+A product can be in only one published offer at a time; publishing an overlapping offer on the same product is refused. Ended offers stop applying at their end time
+R2
+FR-R2-05
+Admin
+Every offer change (create, edit, publish, unpublish, archive, banner) is written to the audit log
+R2
 Order and payment lifecycle
 Order status and payment status are two independent state machines. Neither field is derived from the other.
 • Order status: PENDING → CONFIRMED → PROCESSING → SHIPPED → DELIVERED. Exception states: CANCELLED, RETURNED, FAILED, ON_HOLD.
@@ -308,6 +338,9 @@ Manual entry allowed as fallback
 Coupon and CouponUsage
 coupon: code, percent_off, limits; usage: coupon_id, order_id, user_id or guest snapshot
 Usage limits enforced per customer
+Offer and OfferProduct (Release 2)
+offer: title, slug, type, rule numbers, starts_at, ends_at, status, banner, display flags; offer_product: offer_id, product_id
+Discounts and the offer name are copied into OrderItem
 AuditLog
 id, actor_id, entity, entity_id, change, created_at
 Append-only; written on every admin change

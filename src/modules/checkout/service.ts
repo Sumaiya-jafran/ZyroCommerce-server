@@ -24,6 +24,7 @@ import { enqueueJob } from '../jobs/queue.js';
 import { insertOrder, loadOrderVariants } from '../orders/create.js';
 import type { OrderLinkCodec } from '../orders/identifiers.js';
 import { getDeliverySettings, getPricingSettings, getSetting } from '../settings/service.js';
+import { loadLiveOffers } from '../offers/live.js';
 
 export interface CheckoutInput {
   idempotencyKey: string;
@@ -237,10 +238,11 @@ export class CheckoutService {
           tx,
           items.map((i) => i.variantId),
         );
-        const [settings, delivery, highValueThreshold] = await Promise.all([
+        const [settings, delivery, highValueThreshold, offers] = await Promise.all([
           getPricingSettings(tx),
           getDeliverySettings(tx),
           getSetting(tx, 'risk.highValueThreshold'),
+          loadLiveOffers(tx, now()),
         ]);
         const priced: PriceQuote = quote({
           lines: items.map((i) => ({ variantId: i.variantId, qty: i.qty })),
@@ -248,6 +250,7 @@ export class CheckoutService {
           districtId: upazila.districtId,
           deliveryRules: delivery.rules,
           settings: { ...settings, freeDeliveryThreshold: delivery.freeDeliveryThreshold },
+          offers,
         });
         if (priced.total !== body.expectedTotal) throw checkoutErrors.priceChanged(priced.total);
 

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { resolveUnitPrice } from '../../domain/pricing.js';
 import type { PrismaClient } from '../../lib/prisma.js';
 import { Prisma } from '../../generated/prisma/client.js';
+import { liveOfferOfProduct, toOfferSummary, type OfferSummary } from '../offers/live.js';
 
 export const SORTS = ['relevance', 'popular', 'newest', 'price_asc', 'price_desc'] as const;
 export type ProductSort = (typeof SORTS)[number];
@@ -37,14 +38,16 @@ function likePattern(q: string): string {
   return `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 }
 
-const productInclude = {
-  team: { select: { name: true, slug: true } },
-  league: { select: { name: true, slug: true } },
-  images: { orderBy: [{ isPrimary: 'desc' as const }, { sortOrder: 'asc' as const }] },
-  variants: { where: { isActive: true } },
-} satisfies Prisma.ProductInclude;
+const productInclude = (now: Date) =>
+  ({
+    team: { select: { name: true, slug: true } },
+    league: { select: { name: true, slug: true } },
+    images: { orderBy: [{ isPrimary: 'desc' as const }, { sortOrder: 'asc' as const }] },
+    variants: { where: { isActive: true } },
+    offers: liveOfferOfProduct(now),
+  }) satisfies Prisma.ProductInclude;
 
-type ProductWithCard = Prisma.ProductGetPayload<{ include: typeof productInclude }>;
+type ProductWithCard = Prisma.ProductGetPayload<{ include: ReturnType<typeof productInclude> }>;
 
 export interface ProductCard {
   id: string;
@@ -65,6 +68,8 @@ export interface ProductCard {
    * the product page. Exact quantities are never shown.
    */
   sizes: { size: string; variantId: string | null; stock: StockStatus }[];
+  /** The live offer this product is part of (A-97). Prices above are before the offer. */
+  offer: OfferSummary | null;
 }
 
 function cardSizes(variants: ProductWithCard['variants']): ProductCard['sizes'] {
@@ -80,6 +85,11 @@ function cardSizes(variants: ProductWithCard['variants']): ProductCard['sizes'] 
         stock: stockStatus(best.stockQty, best.lowStockThreshold),
       };
     });
+}
+
+function offerOf(product: ProductWithCard): OfferSummary | null {
+  const row = product.offers[0];
+  return row ? toOfferSummary(row.offer) : null;
 }
 
 /** Lowest price among the variants shown, and whether any of them can be bought. */
@@ -118,6 +128,7 @@ function toCard(product: ProductWithCard, sizes: readonly string[] | undefined):
     image: photo(image),
     hoverImage: photo(second),
     sizes: cardSizes(variants),
+    offer: offerOf(product),
   };
 }
 
@@ -136,6 +147,7 @@ export interface ProductPage {
 export async function listProducts(
   prisma: PrismaClient,
   query: ProductQuery,
+  now: Date = new Date(),
 ): Promise<ProductPage> {
   const q = query.q?.trim();
   const sizeFilter =
@@ -195,7 +207,7 @@ export async function listProducts(
   const total = rows[0] ? Number(rows[0].total) : await countWhenPageEmpty(prisma, query);
   const products = await prisma.product.findMany({
     where: { id: { in: ids } },
-    include: productInclude,
+    include: productInclude(now),
   });
   const byId = new Map(products.map((p) => [p.id, p]));
   const items = ids.flatMap((id) => {
@@ -238,6 +250,7 @@ export interface ProductDetail {
   price: number;
   originalPrice: number;
   inStock: boolean;
+  offer: OfferSummary | null;
 }
 
 /** Size chart rows are JSON in the database; anything malformed is not shown. */
@@ -255,11 +268,12 @@ const sizeRank = (size: string) => {
 export async function getProductBySlug(
   prisma: PrismaClient,
   slug: string,
+  now: Date = new Date(),
 ): Promise<ProductDetail | null> {
   const product = await prisma.product.findFirst({
     where: { slug, status: 'PUBLISHED' },
     include: {
-      ...productInclude,
+      ...productInclude(now),
       category: { select: { name: true, slug: true } },
       brand: { select: { name: true, slug: true } },
       sizeChart: { select: { name: true, unit: true, rows: true } },
@@ -309,6 +323,7 @@ export async function getProductBySlug(
     price: card.price,
     originalPrice: card.originalPrice,
     inStock: card.inStock,
+    offer: card.offer,
   };
 }
 
@@ -397,6 +412,7 @@ export async function listRelatedProducts(
   prisma: PrismaClient,
   slug: string,
   limit = RELATED_LIMIT,
+  now: Date = new Date(),
 ): Promise<ProductCard[] | null> {
   const source = await prisma.product.findFirst({
     where: { slug, status: 'PUBLISHED' },
@@ -421,11 +437,27 @@ export async function listRelatedProducts(
   const ids = rows.map((r) => r.id);
   const products = await prisma.product.findMany({
     where: { id: { in: ids } },
-    include: productInclude,
+    include: productInclude(now),
   });
   const byId = new Map(products.map((p) => [p.id, p]));
   return ids.flatMap((id) => {
     const product = byId.get(id);
     return product ? [toCard(product, undefined)] : [];
   });
+}
+
+/** Published products as cards, in stock first, then by name (offer pages, A-97). */
+export async function listCardsByIds(
+  prisma: PrismaClient,
+  ids: readonly string[],
+  now: Date = new Date(),
+): Promise<ProductCard[]> {
+  if (ids.length === 0) return [];
+  const products = await prisma.product.findMany({
+    where: { id: { in: [...ids] }, status: 'PUBLISHED' },
+    include: productInclude(now),
+  });
+  return products
+    .map((product) => toCard(product, undefined))
+    .sort((a, b) => Number(b.inStock) - Number(a.inStock) || a.name.localeCompare(b.name));
 }

@@ -197,6 +197,20 @@ Admin routes need a staff sign-in and the named permission; every change of pric
 
 Photos are stored by `src/modules/media/storage.ts` (local disk now; an S3-compatible store is planned, see A-56 and Q-27).
 
+## Offers (Release 2)
+
+Admin-created offers with a banner, products and an end time (PRD FR-R2-01 to 05, decisions A-97, A-98). The discount rules are pure functions in `src/domain/offers.ts`; `quote()` applies them at checkout and on manual orders, and the cart view uses the same function, so the cart and the order always agree.
+
+| Route                                                                | Permission                | What it does                                                                               |
+| -------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------ |
+| `GET /offers`                                                        | Public                    | Live offers, ending soonest first (announcement bar and homepage)                          |
+| `GET /offers/:slug`                                                  | Public                    | One published offer: state (upcoming, live, ended) and, while live, its products           |
+| `GET/POST /admin/offers`, `GET/PUT /admin/offers/:id`                | Manage offers and coupons | List, create (as a draft), edit                                                            |
+| `POST /admin/offers/:id/status`                                      | Manage offers and coupons | Publish (`ACTIVE`), back to draft, or archive; overlapping offers on a product are refused |
+| `POST/DELETE /admin/offers/:id/banner` (multipart `file`, `altText`) | Manage offers and coupons | Banner: checked, resized to 1600 px WebP                                                   |
+
+Types: `PERCENT_OFF` (`percentOff` 1 to 90), `BOGO` (`buyQty`, `getQty` 1 to 5, `getPercentOff` 1 to 100) and `BUNDLE` (`bundleSize` 2 or 3, `bundlePrice` in paisa). Product cards, product pages and cart lines carry the live `offer` so the storefront can show badges and countdowns.
+
 ## Admin orders, customers and the job worker
 
 | Route                                                                                              | Permission                                      | What                                                                                               |

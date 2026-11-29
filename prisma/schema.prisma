@@ -44,6 +44,7 @@ enum Permission {
   REFUNDS_MANAGE // PRD requires a "matching permission" but the matrix has no row: Q-21
   STAFF_MANAGE
   SETTINGS_MANAGE
+  OFFERS_MANAGE // Release 2: offers and coupons; admin-only by default (A-97)
 }
 
 enum SessionKind {
@@ -308,6 +309,7 @@ model Product {
   sizeChart       SizeChart?       @relation(fields: [sizeChartId], references: [id])
   images          ProductImage[]
   variants        ProductVariant[]
+  offers          OfferProduct[]
 
   @@index([status, categoryId])
   @@index([status, popularityScore])
@@ -553,6 +555,9 @@ model OrderItem {
   qty               Int // CHECK (qty > 0)
   printText         String? // Release 2 placeholder (Q-11)
   printFee          Int     @default(0) // Release 2 placeholder
+  /// The offer that discounted this line, copied at purchase time (reference only, no FK).
+  offerId           String? @db.Uuid
+  offerTitle        String?
   lineTotal         Int // CHECK (line_total = unit_price * qty + print_fee - discount)
   order             Order   @relation(fields: [orderId], references: [id])
 
@@ -745,4 +750,59 @@ model AuditLog {
   @@index([entity, entityId])
   @@index([actorId, createdAt])
   @@index([createdAt])
+}
+
+// ---------- Offers (Release 2, R2-2) ----------
+
+enum OfferType {
+  PERCENT_OFF // e.g. 50% off the listed products
+  BOGO // buy X, get Y at a percentage off (100 = free)
+  BUNDLE // any N different listed products for a fixed price
+}
+
+enum OfferStatus {
+  DRAFT
+  ACTIVE // live between startsAt and endsAt
+  ARCHIVED
+}
+
+/// Admin-created offer with a banner, products and an end time shown as a countdown.
+/// CHECKs in migration 20261129204517_offers keep each type's numbers in range.
+model Offer {
+  id                    String         @id @default(uuid(7)) @db.Uuid
+  title                 String
+  slug                  String         @unique
+  description           String?
+  type                  OfferType
+  status                OfferStatus    @default(DRAFT)
+  percentOff            Int? // PERCENT_OFF: 1-90
+  buyQty                Int? // BOGO: 1-5
+  getQty                Int? // BOGO: 1-5
+  getPercentOff         Int? // BOGO: 1-100
+  bundleSize            Int? // BUNDLE: 2 or 3
+  bundlePrice           Int? // BUNDLE: paisa
+  startsAt              DateTime
+  endsAt                DateTime
+  bannerUrl             String?
+  bannerAlt             String?
+  bannerWidth           Int?
+  bannerHeight          Int?
+  showInAnnouncementBar Boolean        @default(true)
+  showOnHomepage        Boolean        @default(true)
+  announcementText      String?
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+  products              OfferProduct[]
+
+  @@index([status, endsAt])
+}
+
+model OfferProduct {
+  offerId   String  @db.Uuid
+  productId String  @db.Uuid
+  offer     Offer   @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  product   Product @relation(fields: [productId], references: [id])
+
+  @@id([offerId, productId])
+  @@index([productId])
 }

@@ -6,6 +6,8 @@
  */
 import { AppError } from '../lib/errors.js';
 
+import { applyOffers, type AppliedOffer, type LiveOffer } from './offers.js';
+
 export interface PricingProduct {
   id: string;
   name: string;
@@ -56,6 +58,9 @@ export interface PricedLine {
   originalUnitPrice: number;
   unitPrice: number;
   discount: number;
+  /** The offer behind the discount, if any (A-97). */
+  offerId: string | null;
+  offerTitle: string | null;
   printFee: number;
   lineTotal: number;
 }
@@ -63,8 +68,11 @@ export interface PricedLine {
 export interface PriceQuote {
   lines: PricedLine[];
   itemCount: number;
+  /** Before discounts: unit prices times quantities plus print fees. */
   subtotal: number;
   discountTotal: number;
+  /** Offers that took money off, with how much each saved. */
+  offers: AppliedOffer[];
   deliveryFee: number;
   total: number;
 }
@@ -172,14 +180,6 @@ export function calculateDeliveryFee(
   return rule.fee;
 }
 
-/**
- * Discounts step. No coupons in the MVP (docs/decisions.md A-07), so this always returns 0;
- * the step exists so coupons can be added without changing the rest of the calculation.
- */
-export function calculateDiscount(_lines: readonly PricedLine[]): number {
-  return 0;
-}
-
 export interface QuoteInput {
   lines: readonly RequestedLine[];
   /** Variants loaded by id from the database. Missing ids are treated as unavailable. */
@@ -187,23 +187,39 @@ export interface QuoteInput {
   districtId: number;
   deliveryRules: readonly DeliveryRuleInput[];
   settings: PricingSettings;
+  /** Live offers (A-97); none when left out. */
+  offers?: readonly LiveOffer[];
 }
 
 export function quote(input: QuoteInput): PriceQuote {
   const requested = normaliseLines(input.lines, input.settings);
 
-  const lines: PricedLine[] = requested.map(({ variantId, qty }) => {
+  const base = requested.map(({ variantId, qty }) => {
     const variant = input.variants.get(variantId);
     if (!variant?.isActive || variant.product.status !== 'PUBLISHED') {
       throw new PricingError('ITEM_UNAVAILABLE', 'An item in the cart is no longer available', {
         variantId,
       });
     }
-    const { unitPrice, originalUnitPrice } = resolveUnitPrice(variant);
-    const discount = 0;
-    const printFee = 0; // custom printing is Release 2 (Q-11)
+    return { variant, qty, ...resolveUnitPrice(variant) };
+  });
+
+  const discounts = applyOffers(
+    base.map(({ variant, qty, unitPrice }) => ({
+      key: variant.id,
+      productId: variant.product.id,
+      unitPrice,
+      qty,
+    })),
+    input.offers ?? [],
+  );
+
+  const lines: PricedLine[] = base.map(({ variant, qty, unitPrice, originalUnitPrice }) => {
+    const offer = discounts.lines.get(variant.id);
+    const discount = offer?.discount ?? 0;
+    const printFee = 0; // custom printing is R2-3 (Q-11)
     return {
-      variantId,
+      variantId: variant.id,
       productId: variant.product.id,
       productName: variant.product.name,
       sku: variant.sku,
@@ -213,13 +229,15 @@ export function quote(input: QuoteInput): PriceQuote {
       originalUnitPrice,
       unitPrice,
       discount,
+      offerId: offer?.offerId ?? null,
+      offerTitle: offer?.offerTitle ?? null,
       printFee,
       lineTotal: unitPrice * qty + printFee - discount,
     };
   });
 
-  const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0);
-  const discountTotal = calculateDiscount(lines);
+  const subtotal = lines.reduce((sum, line) => sum + line.unitPrice * line.qty + line.printFee, 0);
+  const discountTotal = lines.reduce((sum, line) => sum + line.discount, 0);
   const merchandiseTotal = subtotal - discountTotal;
   const deliveryFee = calculateDeliveryFee(
     merchandiseTotal,
@@ -235,6 +253,7 @@ export function quote(input: QuoteInput): PriceQuote {
     itemCount: lines.reduce((sum, line) => sum + line.qty, 0),
     subtotal,
     discountTotal,
+    offers: discounts.applied,
     deliveryFee,
     total,
   };

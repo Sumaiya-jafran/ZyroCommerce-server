@@ -1,4 +1,4 @@
-# docs/PRD.md must stay byte-for-byte with the source doc (decisions.md D-01, DEV-05)
+# docs/PRD.md keeps its pasted layout; only requirement changes edit it (decisions.md D-01, DEV-09)
 docs/
 dist/
 coverage/

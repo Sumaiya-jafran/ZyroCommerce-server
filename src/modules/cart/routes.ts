@@ -9,6 +9,7 @@ import { cartCookieName, cartCookieOptions, readCookie } from '../auth/cookies.j
 import { access, type CustomerAuth } from '../auth/gate.js';
 import { RATE_RULES } from '../auth/policy.js';
 import type { AuthServices } from '../auth/services.js';
+import { OfferSummarySchema } from '../offers/live.js';
 import {
   addItem,
   CART_TTL_MS,
@@ -33,13 +34,19 @@ export const CartSchema = z.object({
       qty: z.number().int(),
       unitPrice: z.number().int(),
       originalUnitPrice: z.number().int(),
+      discount: z.number().int(),
       lineTotal: z.number().int(),
+      offer: OfferSummarySchema.nullable(),
       stockStatus: StockStatus,
       issue: z.enum(['UNAVAILABLE', 'OUT_OF_STOCK', 'NOT_ENOUGH_STOCK']).nullable(),
     }),
   ),
   itemCount: z.number().int(),
   subtotal: z.number().int(),
+  discountTotal: z.number().int(),
+  offers: z.array(
+    z.object({ offerId: z.uuid(), slug: z.string(), title: z.string(), discount: z.number().int() }),
+  ),
   deliveryFee: z.number().int().nullable(),
   total: z.number().int().nullable(),
   freeDeliveryThreshold: z.number().int().nullable(),
@@ -97,7 +104,7 @@ export function cartRouter(
     },
     async ({ query }, { req, res, auth: customer }) => {
       const { cartId } = await resolve(req, res, customer);
-      return viewCart(prisma, cartId, query.districtId);
+      return viewCart(prisma, cartId, auth.now(), query.districtId);
     },
   );
 
@@ -126,7 +133,7 @@ export function cartRouter(
           cartCookieOptions(secure, CART_TTL_MS),
         );
       }
-      return viewCart(prisma, result.cartId);
+      return viewCart(prisma, result.cartId, auth.now());
     },
   );
 
@@ -148,7 +155,7 @@ export function cartRouter(
       await auth.limiter.hit(RATE_RULES.cartWritePerIp, clientIp(req));
       const { cartId } = await resolve(req, res, customer);
       await setItemQty(prisma, cartId, { variantId: params.variantId, qty: body.qty }, auth.now());
-      return viewCart(prisma, cartId);
+      return viewCart(prisma, cartId, auth.now());
     },
   );
 
@@ -169,7 +176,7 @@ export function cartRouter(
       await auth.limiter.hit(RATE_RULES.cartWritePerIp, clientIp(req));
       const { cartId } = await resolve(req, res, customer);
       await removeItem(prisma, cartId, params.variantId);
-      return viewCart(prisma, cartId);
+      return viewCart(prisma, cartId, auth.now());
     },
   );
 

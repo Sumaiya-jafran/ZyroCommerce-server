@@ -13,6 +13,7 @@ import {
   listSitemapProducts,
   SORTS,
 } from './service.js';
+import { OfferSummarySchema } from '../offers/live.js';
 
 const Slug = z
   .string()
@@ -43,6 +44,7 @@ export const ProductCardSchema = z.object({
   sizes: z.array(
     z.object({ size: z.string(), variantId: z.uuid().nullable(), stock: StockStatus }),
   ),
+  offer: OfferSummarySchema.nullable(),
 });
 
 const ProductListQuery = z
@@ -109,10 +111,15 @@ const ProductDetailSchema = z.object({
   price: z.number().int(),
   originalPrice: z.number().int(),
   inStock: z.boolean(),
+  offer: OfferSummarySchema.nullable(),
 });
 
 /** Public catalogue. Responses are the same for everyone, so short shared caching is safe. */
-export function catalogRouter(registry: RouteRegistry, prisma: PrismaClient): Router {
+export function catalogRouter(
+  registry: RouteRegistry,
+  prisma: PrismaClient,
+  now: () => Date = () => new Date(),
+): Router {
   const router = Router();
   const mount = '/catalog';
   const cache = 'public, max-age=60, stale-while-revalidate=300';
@@ -137,7 +144,7 @@ export function catalogRouter(registry: RouteRegistry, prisma: PrismaClient): Ro
     },
     async ({ query }, { res }) => {
       res.setHeader('Cache-Control', cache);
-      return listProducts(prisma, query);
+      return listProducts(prisma, query, now());
     },
   );
 
@@ -155,7 +162,7 @@ export function catalogRouter(registry: RouteRegistry, prisma: PrismaClient): Ro
       response: ProductDetailSchema,
     },
     async ({ params }, { res }) => {
-      const product = await getProductBySlug(prisma, params.slug);
+      const product = await getProductBySlug(prisma, params.slug, now());
       if (!product) throw Errors.notFound('Product not found');
       res.setHeader('Cache-Control', cache);
       return { ...product, updatedAt: product.updatedAt.toISOString() };
@@ -177,7 +184,7 @@ export function catalogRouter(registry: RouteRegistry, prisma: PrismaClient): Ro
       response: z.object({ items: z.array(ProductCardSchema) }),
     },
     async ({ params }, { res }) => {
-      const items = await listRelatedProducts(prisma, params.slug);
+      const items = await listRelatedProducts(prisma, params.slug, undefined, now());
       if (!items) throw Errors.notFound('Product not found');
       res.setHeader('Cache-Control', cache);
       return { items };

@@ -21,6 +21,7 @@ import { normaliseOrderNumber, type OrderLinkCodec } from '../orders/identifiers
 import { changeOrderStatus, changePaymentStatus } from '../orders/status-service.js';
 import { getDeliverySettings, getPricingSettings, getSetting } from '../settings/service.js';
 import { returnWindowOpen } from './view.js';
+import { loadLiveOffers } from '../offers/live.js';
 
 export const PAGE_SIZE = 25;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -395,6 +396,7 @@ export async function recordRefund(
 export async function quoteManualOrder(
   prisma: PrismaClient,
   input: { upazilaId: number; items: { variantId: string; qty: number }[] },
+  now: Date,
 ) {
   const upazila = await prisma.upazila.findUnique({ where: { id: input.upazilaId } });
   if (!upazila) throw checkoutErrors.invalidLocation();
@@ -408,14 +410,21 @@ export async function quoteManualOrder(
     getPricingSettings(prisma),
     getDeliverySettings(prisma),
   ]);
+  const offers = await loadLiveOffers(prisma, now);
   const priced = quote({
     lines: input.items,
     variants,
     districtId: upazila.districtId,
     deliveryRules: delivery.rules,
     settings: { ...settings, freeDeliveryThreshold: delivery.freeDeliveryThreshold },
+    offers,
   });
-  return { subtotal: priced.subtotal, deliveryFee: priced.deliveryFee, total: priced.total };
+  return {
+    subtotal: priced.subtotal,
+    discountTotal: priced.discountTotal,
+    deliveryFee: priced.deliveryFee,
+    total: priced.total,
+  };
 }
 
 /** Sizes staff can add to a manual order: search by product name or SKU. */
@@ -511,10 +520,11 @@ export async function createManualOrder(
           tx,
           input.items.map((i) => i.variantId),
         );
-        const [settings, delivery, highValueThreshold] = await Promise.all([
+        const [settings, delivery, highValueThreshold, offers] = await Promise.all([
           getPricingSettings(tx),
           getDeliverySettings(tx),
           getSetting(tx, 'risk.highValueThreshold'),
+          loadLiveOffers(tx, now),
         ]);
         const priced = quote({
           lines: input.items,
@@ -522,6 +532,7 @@ export async function createManualOrder(
           districtId: upazila.districtId,
           deliveryRules: delivery.rules,
           settings: { ...settings, freeDeliveryThreshold: delivery.freeDeliveryThreshold },
+          offers,
         });
         if (priced.total !== input.expectedTotal) throw checkoutErrors.priceChanged(priced.total);
 

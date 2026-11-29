@@ -291,11 +291,12 @@ export function adminOrdersRouter(
         .strict(),
       response: z.object({
         subtotal: z.number().int(),
+        discountTotal: z.number().int(),
         deliveryFee: z.number().int(),
         total: z.number().int(),
       }),
     },
-    async ({ body }) => quoteManualOrder(prisma, body),
+    async ({ body }) => quoteManualOrder(prisma, body, auth.now()),
   );
 
   defineRoute(

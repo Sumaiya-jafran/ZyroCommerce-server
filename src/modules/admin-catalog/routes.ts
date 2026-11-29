@@ -119,7 +119,7 @@ const HARD_UPLOAD_LIMIT = 10_000_000;
  * CSRF header must be present. The full sign-in, permission and CSRF checks still run in the
  * route itself; this only stops anonymous requests from making the server buffer large files.
  */
-function uploadGuard(secure: boolean) {
+export function uploadGuard(secure: boolean) {
   const names = sessionCookieNames('ADMIN', secure);
   const upload = multer({
     storage: multer.memoryStorage(),

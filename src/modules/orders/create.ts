@@ -130,6 +130,8 @@ export async function insertOrder(
             originalUnitPrice: line.originalUnitPrice,
             unitPrice: line.unitPrice,
             discount: line.discount,
+            offerId: line.offerId,
+            offerTitle: line.offerTitle,
             qty: line.qty,
             printFee: line.printFee,
             lineTotal: line.lineTotal,
