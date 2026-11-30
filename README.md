@@ -51,6 +51,7 @@ The API container applies committed migrations (`prisma migrate deploy`) before 
 cp .env.example .env          # then adjust values
 docker compose up -d postgres redis mailpit
 npm install                   # also generates the Prisma client
+npm run prisma:deploy         # create the tables; run again after every pull that adds a migration
 npm run db:seed               # locations and starting delivery fees (add -- --demo for demo products)
 npm run dev                   # http://localhost:4000, reloads on change
 ```

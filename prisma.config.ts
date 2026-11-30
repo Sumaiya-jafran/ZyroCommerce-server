@@ -1,6 +1,11 @@
+import { existsSync } from 'node:fs';
+
 import { defineConfig } from 'prisma/config';
 
-// DATABASE_URL comes from the environment (.env is loaded by the npm scripts or Docker Compose).
+// Prisma 7 no longer reads .env by itself, so `prisma migrate ...` would otherwise run against
+// the placeholder below. Variables already set in the environment (CI, Docker) win over .env.
+if (existsSync('.env')) process.loadEnvFile('.env');
+
 // A placeholder keeps `prisma generate` working in CI, where no database is needed.
 export default defineConfig({
   schema: 'prisma/schema.prisma',
