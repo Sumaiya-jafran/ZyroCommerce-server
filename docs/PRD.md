@@ -287,7 +287,7 @@ Technical stack and architecture
 • Data: PostgreSQL for orders, products, and users, with Prisma as the ORM; Redis for carts, sessions, and rate limits.
 • Auth: Google OAuth for customers; a separate admin login with shorter sessions.
 • Email and jobs: Resend for transactional email; a background worker for courier sync and webhook retries.
-• Hosting: to be decided with the client (a VPS or a managed platform); the choice is listed under open questions.
+• Hosting: deployed with Coolify (decision D-13), without Docker files in the repositories; the machine it runs on is still to be chosen.
 The front end never touches the database directly. Every change goes through the API, so the rules live in one place.
 Non-functional requirements
 • Authentication and sessions: short-lived access tokens with rotating refresh tokens stored as records, so sessions can be revoked. Sessions expire after inactivity. Admin sessions expire sooner.

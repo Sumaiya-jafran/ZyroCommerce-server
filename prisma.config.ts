@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { defineConfig } from 'prisma/config';
 
 // Prisma 7 no longer reads .env by itself, so `prisma migrate ...` would otherwise run against
-// the placeholder below. Variables already set in the environment (CI, Docker) win over .env.
+// the placeholder below. Variables already set in the environment (CI, the host's settings) win over .env.
 if (existsSync('.env')) process.loadEnvFile('.env');
 
 // A placeholder keeps `prisma generate` working in CI, where no database is needed.

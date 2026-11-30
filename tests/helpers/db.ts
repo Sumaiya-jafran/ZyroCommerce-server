@@ -1,12 +1,12 @@
 import { createPrisma, type PrismaClient } from '../../src/lib/prisma.js';
 
+import { resolveTestDatabaseUrl } from './test-database-url.js';
+
 /**
  * Integration tests run against a real PostgreSQL database and empty it between tests.
  * To protect real data, the database name must end in "_test".
  */
-export const TEST_DATABASE_URL =
-  process.env.TEST_DATABASE_URL ??
-  'postgresql://zyro:zyro_local_only@localhost:5432/zyrocommerce_test';
+export const TEST_DATABASE_URL = resolveTestDatabaseUrl();
 
 export function assertSafeTestDatabase(url: string): void {
   const name = new URL(url).pathname.replace(/^\//, '');

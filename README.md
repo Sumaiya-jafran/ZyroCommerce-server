@@ -19,42 +19,42 @@ Requirements are in [`docs/PRD.md`](docs/PRD.md), which is the source of truth. 
 
 ## Run locally
 
-### One command (Docker)
+You need Node.js 22 (see `.nvmrc`) and PostgreSQL 16 installed on your machine. Redis and Mailpit are optional.
 
-Check out both repositories side by side:
+### 1. Create the databases
 
-```text
-projects/
-  ZyroCommerce-server/
-  ZyroCommerce-client/
-```
-
-Then, in `ZyroCommerce-server`:
+Use lowercase database names. PostgreSQL folds unquoted names to lowercase, so a name such as `zyroCommerce_db` has to be quoted (`"zyroCommerce_db"`) in every `psql` command, which is easy to get wrong.
 
 ```bash
-docker compose up --build
+createdb zyrocommerce         # the app's database
+createdb zyrocommerce_test    # for npm test; the name must end in _test
 ```
 
-| Service                   | URL                                                                       |
-| ------------------------- | ------------------------------------------------------------------------- |
-| Storefront and admin      | http://localhost:3000                                                     |
-| API                       | http://localhost:4000 (`/health`, `/ready`)                               |
-| Mailpit (dev email inbox) | http://localhost:8025                                                     |
-| PostgreSQL                | localhost:5432 (user `zyro`, local-only password in `docker-compose.yml`) |
-| Redis                     | localhost:6379                                                            |
+If your PostgreSQL user is not your login name, add `-U <user>` (and `-h localhost`), or run them as `psql -c 'CREATE DATABASE zyrocommerce;'`.
 
-The API container applies committed migrations (`prisma migrate deploy`) before it starts.
-
-### Without Docker for the API
+### 2. Configure and start the API
 
 ```bash
-cp .env.example .env          # then adjust values
-docker compose up -d postgres redis mailpit
+cp .env.example .env          # set DATABASE_URL and TEST_DATABASE_URL to your user, password and databases
 npm install                   # also generates the Prisma client
 npm run prisma:deploy         # create the tables; run again after every pull that adds a migration
 npm run db:seed               # locations and starting delivery fees (add -- --demo for demo products)
-npm run dev                   # http://localhost:4000, reloads on change
+npm run admin:create          # first admin account; needs ADMIN_* variables, see Sign-in and sessions
+npm run dev                   # http://localhost:4000 (`/health`, `/ready`), reloads on change
 ```
+
+`npm run prisma:deploy` reads `DATABASE_URL` from `.env`. The test database needs no manual migrate step: `npm test` applies the migrations to `TEST_DATABASE_URL` itself.
+
+The storefront and admin run from [ZyroCommerce-client](https://github.com/Sumaiya-jafran/ZyroCommerce-client) with `npm run dev` (http://localhost:3000).
+
+### Optional services
+
+| Service | Why                                                                      | Without it                                                                                                      |
+| ------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| Redis   | Rate limits shared between processes (`REDIS_URL`)                       | Leave `REDIS_URL` empty; limits are kept per process                                                            |
+| Mailpit | Catches every email sent in development (`SMTP_URL`, inbox on port 8025) | Emails are not delivered: email sign-in links are only logged as failed, order emails are retried by the worker |
+
+The job worker runs with `npm run dev:worker`, or set `RUN_WORKER_IN_API=true` to run it inside the API process.
 
 ## Scripts
 
@@ -97,7 +97,7 @@ All variables are validated at start-up by [`src/config/env.ts`](src/config/env.
 | `CORS_ORIGINS`                                         | No                | `http://localhost:3000`                      | Allowed browser origins, comma-separated; https only in production  |
 | `TRUST_PROXY_HOPS`                                     | No                | `0`                                          | Reverse-proxy hops to trust for client IPs                          |
 | `JSON_BODY_LIMIT`                                      | No                | `100kb`                                      | Largest accepted JSON body                                          |
-| `UPLOAD_DIR`                                           | No                | `uploads`                                    | Folder for product photos (a volume in Docker)                      |
+| `UPLOAD_DIR`                                           | No                | `uploads`                                    | Folder for product photos (keep it on a persistent disk)            |
 | `MEDIA_PUBLIC_URL`                                     | No                | `API_PUBLIC_URL` + `/media`                  | Public URL of that folder, if served from elsewhere (a CDN)         |
 | `MEDIA_STORAGE`                                        | No                | `local`                                      | `local` (UPLOAD_DIR), `cloudinary` or `s3` (S3-compatible bucket)   |
 | `CLOUDINARY_CLOUD_NAME` / `_API_KEY` / `_API_SECRET`   | With `cloudinary` | folder `zyrocommerce` (`CLOUDINARY_FOLDER`)  | Cloudinary account for product photos (D-09)                        |
@@ -118,7 +118,7 @@ Secrets live only in the environment. Commit `.env.example`, never `.env`.
 - **unit**: pure domain logic (state machines, pricing, permissions, redaction) and the HTTP layer with Supertest. No database needed (`npm run test:unit`).
 - **db**: integration tests against a real PostgreSQL database, including concurrent checkouts racing for the last item (`npm run test:db`).
 
-The db tests apply migrations to `TEST_DATABASE_URL` and **empty that database between tests**. To protect real data they refuse to run unless the database name ends in `_test`. `docker compose up -d postgres` creates `zyrocommerce_test` on first start; the default URL matches it.
+The db tests apply migrations to `TEST_DATABASE_URL` and **empty that database between tests**. To protect real data they refuse to run unless the database name ends in `_test`. Create it once with `createdb zyrocommerce_test` (see Run locally) and set `TEST_DATABASE_URL` in `.env` or the environment (the environment wins). Never point it at the database you develop with.
 
 ## Sign-in and sessions
 
@@ -241,7 +241,7 @@ Types: `PERCENT` (`percentOff` 1 to 90, optional `maxDiscount`) and `FIXED` (`am
 | `GET /admin/customers`, `GET /admin/customers/:id`                                                 | View customers (limited or full)                | Customers with orders and notes                                                                    |
 | `POST /admin/customers/:id/notes`, `.../block`, `.../unblock`                                      | Full customer access (+ Update orders to block) | Notes and the block list                                                                           |
 
-The job worker (`src/worker.ts`, `npm run worker`; or `RUN_WORKER_IN_API=true`) sends queued order emails with retries, cancels COD orders not confirmed within 48 hours, and cleans up expired carts, keys and old jobs. Several workers can run at once (jobs are claimed with `FOR UPDATE SKIP LOCKED`). Docker compose starts one.
+The job worker (`src/worker.ts`, `npm run worker`; or `RUN_WORKER_IN_API=true`) sends queued order emails with retries, cancels COD orders not confirmed within 48 hours, and cleans up expired carts, keys and old jobs. Several workers can run at once (jobs are claimed with `FOR UPDATE SKIP LOCKED`).
 
 ## Domain rules and where they live
 
