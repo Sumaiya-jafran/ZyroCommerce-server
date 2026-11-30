@@ -25,6 +25,7 @@ import { insertOrder, loadOrderVariants } from '../orders/create.js';
 import type { OrderLinkCodec } from '../orders/identifiers.js';
 import { getDeliverySettings, getPricingSettings, getSetting } from '../settings/service.js';
 import { loadLiveOffers } from '../offers/live.js';
+import { checkCoupon, couponError, couponRuleOf, lockCoupon } from '../coupons/rules.js';
 
 export interface CheckoutInput {
   idempotencyKey: string;
@@ -244,6 +245,24 @@ export class CheckoutService {
           getSetting(tx, 'risk.highValueThreshold'),
           loadLiveOffers(tx, now()),
         ]);
+        // The coupon on the cart, checked again now with the phone number (A-102). The lock
+        // keeps its limits exact when several orders use it at the same moment.
+        const cart = await tx.cart.findUniqueOrThrow({
+          where: { id: cartId },
+          select: { couponCode: true },
+        });
+        let coupon: Parameters<typeof quote>[0]['coupon'];
+        if (cart.couponCode) {
+          const found = await tx.coupon.findUnique({ where: { code: cart.couponCode } });
+          if (found) await lockCoupon(tx, found.id);
+          const check = await checkCoupon(tx, cart.couponCode, at, { phone, userId });
+          if (!check.ok) throw couponError(check.problem);
+          coupon = {
+            id: check.coupon.id,
+            code: check.coupon.code,
+            rule: couponRuleOf(check.coupon),
+          };
+        }
         const priced: PriceQuote = quote({
           lines: items.map((i) => ({ variantId: i.variantId, qty: i.qty })),
           variants,
@@ -251,6 +270,7 @@ export class CheckoutService {
           deliveryRules: delivery.rules,
           settings: { ...settings, freeDeliveryThreshold: delivery.freeDeliveryThreshold },
           offers,
+          coupon,
         });
         if (priced.total !== body.expectedTotal) throw checkoutErrors.priceChanged(priced.total);
 
@@ -324,7 +344,19 @@ export class CheckoutService {
         const { orderNumber } = order;
 
         // 9. Empty the cart and remember the result for repeated submits.
+        if (priced.coupon) {
+          await tx.couponUsage.create({
+            data: {
+              couponId: priced.coupon.id,
+              orderId: order.id,
+              userId,
+              customerPhone: phone,
+              discount: priced.coupon.discount,
+            },
+          });
+        }
         await tx.cartItem.deleteMany({ where: { cartId } });
+        await tx.cart.update({ where: { id: cartId }, data: { couponCode: null } });
         if (userId && body.saveAddress) {
           await saveAddressFromCheckout(tx, userId, {
             recipientName: name,

@@ -203,6 +203,24 @@ FR-R2-05
 Admin
 Every offer change (create, edit, publish, unpublish, archive, banner) is written to the audit log
 R2
+Functional requirements (Release 2): coupons
+Added 2026-11-30 from the approved Release 2 defaults (decisions.md Q-16, A-102).
+ID
+Area
+Requirement
+Priority
+FR-R2-06
+Admin
+Staff with the "Manage offers and coupons" permission create, edit and switch off coupon codes. A coupon takes a percentage (with an optional maximum) or a fixed amount off, and has a start time, an optional end time, an optional minimum order, an optional total usage limit and a per-customer limit
+R2
+FR-R2-07
+Pricing
+One coupon per order. It applies to the amount left after offers and never to the delivery fee. The server checks the code in the cart and again at checkout (dates, limits, minimum order) and copies the code and its discount into the order
+R2
+FR-R2-08
+Admin
+Per-customer limits count orders by phone number and by account; cancelled orders do not count. Every coupon change is written to the audit log
+R2
 Order and payment lifecycle
 Order status and payment status are two independent state machines. Neither field is derived from the other.
 • Order status: PENDING → CONFIRMED → PROCESSING → SHIPPED → DELIVERED. Exception states: CANCELLED, RETURNED, FAILED, ON_HOLD.
@@ -336,7 +354,7 @@ Shipment
 id, order_id, courier, consignment_id, booking_status, tracking_status, booked_at
 Manual entry allowed as fallback
 Coupon and CouponUsage
-coupon: code, percent_off, limits; usage: coupon_id, order_id, user_id or guest snapshot
+coupon: code, percent_off or amount_off, max_discount, min_order, starts_at, ends_at, limits; usage: coupon_id, order_id, user_id or guest snapshot
 Usage limits enforced per customer
 Offer and OfferProduct (Release 2)
 offer: title, slug, type, rule numbers, starts_at, ends_at, status, banner, display flags; offer_product: offer_id, product_id

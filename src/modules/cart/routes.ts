@@ -10,8 +10,11 @@ import { access, type CustomerAuth } from '../auth/gate.js';
 import { RATE_RULES } from '../auth/policy.js';
 import type { AuthServices } from '../auth/services.js';
 import { OfferSummarySchema } from '../offers/live.js';
+import { COUPON_CODE_PATTERN } from '../coupons/rules.js';
 import {
   addItem,
+  applyCoupon,
+  removeCoupon,
   CART_TTL_MS,
   removeItem,
   resolveCart,
@@ -52,6 +55,17 @@ export const CartSchema = z.object({
       discount: z.number().int(),
     }),
   ),
+  coupon: z
+    .object({
+      code: z.string(),
+      discount: z.number().int(),
+      problem: z
+        .enum(['NOT_VALID', 'NOT_STARTED', 'EXPIRED', 'USED_UP', 'ALREADY_USED', 'MIN_ORDER'])
+        .nullable(),
+      message: z.string().nullable(),
+      shortBy: z.number().int().nullable(),
+    })
+    .nullable(),
   deliveryFee: z.number().int().nullable(),
   total: z.number().int().nullable(),
   freeDeliveryThreshold: z.number().int().nullable(),
@@ -181,6 +195,56 @@ export function cartRouter(
       await auth.limiter.hit(RATE_RULES.cartWritePerIp, clientIp(req));
       const { cartId } = await resolve(req, res, customer);
       await removeItem(prisma, cartId, params.variantId);
+      return viewCart(prisma, cartId, auth.now());
+    },
+  );
+
+  defineRoute(
+    router,
+    registry,
+    mount,
+    {
+      method: 'put',
+      path: '/coupon',
+      access: access.optionalCustomer,
+      summary:
+        'Puts a coupon code on the cart (one per order). Unknown or switched-off codes get the same answer.',
+      tags: ['cart'],
+      body: z
+        .object({
+          code: z
+            .string()
+            .trim()
+            .toUpperCase()
+            .regex(COUPON_CODE_PATTERN, 'Enter the code as it was given to you'),
+        })
+        .strict(),
+      response: CartSchema,
+    },
+    async ({ body }, { req, res, auth: customer }) => {
+      await auth.limiter.hit(RATE_RULES.couponTryPerIp, clientIp(req));
+      const { cartId } = await resolve(req, res, customer);
+      await applyCoupon(prisma, cartId, body.code, auth.now());
+      return viewCart(prisma, cartId, auth.now());
+    },
+  );
+
+  defineRoute(
+    router,
+    registry,
+    mount,
+    {
+      method: 'delete',
+      path: '/coupon',
+      access: access.optionalCustomer,
+      summary: 'Takes the coupon code off the cart.',
+      tags: ['cart'],
+      response: CartSchema,
+    },
+    async (_input, { req, res, auth: customer }) => {
+      await auth.limiter.hit(RATE_RULES.cartWritePerIp, clientIp(req));
+      const { cartId } = await resolve(req, res, customer);
+      await removeCoupon(prisma, cartId);
       return viewCart(prisma, cartId, auth.now());
     },
   );

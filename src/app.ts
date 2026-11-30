@@ -15,6 +15,7 @@ import { mountAuthRoutes } from './modules/auth/routes.js';
 import type { AuthServices } from './modules/auth/services.js';
 import { addressesRouter } from './modules/account/addresses.js';
 import { adminCatalogRouter, adminInventoryRouter } from './modules/admin-catalog/routes.js';
+import { adminCouponsRouter } from './modules/coupons/routes.js';
 import { adminOffersRouter, offersRouter } from './modules/offers/routes.js';
 import { adminCustomersRouter } from './modules/admin-customers/routes.js';
 import { adminOrdersRouter } from './modules/admin-orders/routes.js';
@@ -129,6 +130,7 @@ export function createApp(deps: AppDeps): App {
         app.use('/admin/catalog', adminCatalogRouter(registry, prisma, auth, deps.media));
         app.use('/admin/offers', adminOffersRouter(registry, prisma, auth, deps.media));
       }
+      app.use('/admin/coupons', adminCouponsRouter(registry, prisma, auth));
       app.use('/admin/inventory', adminInventoryRouter(registry, prisma));
       app.use('/admin/orders', adminOrdersRouter(registry, prisma, auth, links));
       app.use('/admin/customers', adminCustomersRouter(registry, prisma, auth));

@@ -175,6 +175,7 @@ function toAdminOrder(
     subtotal: order.subtotal,
     deliveryFee: order.deliveryFee,
     discountTotal: order.discountTotal,
+    coupon: order.couponCode ? { code: order.couponCode, discount: order.couponDiscount } : null,
     total: order.total,
     paidAmount: paid,
     refundedAmount: refunded,

@@ -58,6 +58,8 @@ export const OrderViewSchema = z.object({
   subtotal: z.number().int(),
   deliveryFee: z.number().int(),
   discountTotal: z.number().int(),
+  /** The coupon used, if any; its discount is part of discountTotal (A-102). */
+  coupon: z.object({ code: z.string(), discount: z.number().int() }).nullable(),
   total: z.number().int(),
   /** The parcel's courier and tracking code once it is booked; null before that. */
   shipment: z
@@ -121,6 +123,7 @@ export function toOrderView(order: OrderWithView): OrderView {
     subtotal: order.subtotal,
     deliveryFee: order.deliveryFee,
     discountTotal: order.discountTotal,
+    coupon: order.couponCode ? { code: order.couponCode, discount: order.couponDiscount } : null,
     total: order.total,
     shipment: order.shipments[0]
       ? {

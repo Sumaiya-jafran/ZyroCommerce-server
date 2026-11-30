@@ -357,6 +357,8 @@ model Cart {
   guestTokenHash String?    @unique
   expiresAt      DateTime
   updatedAt      DateTime   @updatedAt
+  /// Coupon code the shopper entered (Release 2, A-102); checked again every time the cart is priced.
+  couponCode     String?
   user           User?      @relation(fields: [userId], references: [id])
   items          CartItem[]
 }
@@ -505,9 +507,14 @@ model Order {
   // Money in paisa; CHECK (total = subtotal + delivery_fee - discount_total), all >= 0
   subtotal      Int
   deliveryFee   Int
-  discountTotal Int    @default(0) // no coupons in MVP (A-07): always 0 for now
+  discountTotal Int    @default(0) // offers (on the lines) plus the coupon below (A-97, A-102)
   total         Int
   currency      String @default("BDT")
+
+  /// Coupon snapshot (A-102): the code as used and what it took off. Included in discountTotal.
+  couponId       String? @db.Uuid
+  couponCode     String?
+  couponDiscount Int     @default(0)
 
   riskScore          Int       @default(0)
   riskReasons        Json? // ["NEW_PHONE", "HIGH_VALUE", ...]
@@ -527,6 +534,7 @@ model Order {
   user          User?                @relation("orderUser", fields: [userId], references: [id])
   customer      Customer             @relation(fields: [customerId], references: [id])
   items         OrderItem[]
+  couponUsage   CouponUsage?
   statusEvents  OrderStatusEvent[]
   paymentEvents PaymentStatusEvent[]
   transactions  PaymentTransaction[]
@@ -805,4 +813,51 @@ model OfferProduct {
 
   @@id([offerId, productId])
   @@index([productId])
+}
+
+enum CouponType {
+  PERCENT // percentOff (1-90) of the amount after offers, capped by maxDiscount when set
+  FIXED // amountOff paisa, never more than the amount after offers
+}
+
+enum CouponStatus {
+  ACTIVE
+  DISABLED
+}
+
+/// Coupon codes (Release 2, A-102). One per order, applied after offers, never on delivery.
+/// CHECKs in migration 20261130014350_coupons keep the numbers in range.
+model Coupon {
+  id               String        @id @default(uuid(7)) @db.Uuid
+  code             String        @unique // stored in capitals; matched without regard to case
+  description      String? // staff note, never shown to shoppers
+  type             CouponType
+  status           CouponStatus  @default(ACTIVE)
+  percentOff       Int?
+  amountOff        Int? // paisa
+  maxDiscount      Int? // paisa; PERCENT only
+  minOrder         Int           @default(0) // paisa, judged on the amount after offers
+  startsAt         DateTime
+  endsAt           DateTime?
+  usageLimit       Int? // orders in total; null = no limit
+  perCustomerLimit Int?          @default(1) // per phone number or account; null = no limit
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  usages           CouponUsage[]
+}
+
+/// One row per order that used a coupon. Cancelled orders do not count toward the limits.
+model CouponUsage {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  couponId      String   @db.Uuid
+  orderId       String   @unique @db.Uuid
+  userId        String?  @db.Uuid
+  customerPhone String // guest snapshot, normalised like Order.customerPhone
+  discount      Int
+  createdAt     DateTime @default(now())
+  coupon        Coupon   @relation(fields: [couponId], references: [id])
+  order         Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([couponId, customerPhone])
+  @@index([couponId, userId])
 }

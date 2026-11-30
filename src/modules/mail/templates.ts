@@ -56,6 +56,9 @@ export interface ConfirmationOrder {
   customerName: string;
   subtotal: number;
   deliveryFee: number;
+  discountTotal: number;
+  couponCode: string | null;
+  couponDiscount: number;
   total: number;
   items: { productName: string; size: string; colour: string; qty: number; lineTotal: number }[];
 }
@@ -73,8 +76,13 @@ export function orderConfirmationEmail(
     (item) =>
       `${String(item.qty)} x ${item.productName} (${item.size}, ${item.colour}): ${taka(item.lineTotal)}`,
   );
+  const offerSavings = order.discountTotal - order.couponDiscount;
   const totals = [
     `Items: ${taka(order.subtotal)}`,
+    ...(offerSavings > 0 ? [`Offers: -${taka(offerSavings)}`] : []),
+    ...(order.couponCode && order.couponDiscount > 0
+      ? [`Code ${order.couponCode}: -${taka(order.couponDiscount)}`]
+      : []),
     `Delivery: ${taka(order.deliveryFee)}`,
     `Total to pay on delivery: ${taka(order.total)}`,
   ];

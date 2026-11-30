@@ -54,6 +54,8 @@ export const RATE_RULES = {
   passwordResetPerIp: { name: 'password-reset:ip', limit: 10, windowSeconds: HOUR },
   refreshPerIp: { name: 'refresh:ip', limit: 120, windowSeconds: MINUTE },
   cartWritePerIp: { name: 'cart-write:ip', limit: 120, windowSeconds: MINUTE },
+  /** Coupon codes tried, to slow down guessing (A-102). */
+  couponTryPerIp: { name: 'coupon-try:ip', limit: 20, windowSeconds: 15 * MINUTE },
   checkoutPerIp: { name: 'checkout:ip', limit: 10, windowSeconds: 10 * MINUTE },
   checkoutPerPhone: { name: 'checkout:phone', limit: 5, windowSeconds: HOUR },
   orderLookupPerIp: { name: 'order-lookup:ip', limit: 20, windowSeconds: 15 * MINUTE },

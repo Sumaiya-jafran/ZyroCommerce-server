@@ -6,6 +6,7 @@
  */
 import { AppError } from '../lib/errors.js';
 
+import { couponDiscount, type CouponRule } from './coupons.js';
 import { applyOffers, type AppliedOffer, type LiveOffer } from './offers.js';
 
 export interface PricingProduct {
@@ -70,9 +71,12 @@ export interface PriceQuote {
   itemCount: number;
   /** Before discounts: unit prices times quantities plus print fees. */
   subtotal: number;
+  /** Offer savings on the lines plus the coupon. */
   discountTotal: number;
   /** Offers that took money off, with how much each saved. */
   offers: AppliedOffer[];
+  /** The coupon and what it took off (A-102); null when none was given. */
+  coupon: { id: string; code: string; discount: number } | null;
   deliveryFee: number;
   total: number;
 }
@@ -189,7 +193,12 @@ export interface QuoteInput {
   settings: PricingSettings;
   /** Live offers (A-97); none when left out. */
   offers?: readonly LiveOffer[];
+  /** A coupon the caller has already checked may be used (A-102). */
+  coupon?: { id: string; code: string; rule: CouponRule } | undefined;
 }
+
+const taka = (paisa: number) =>
+  `৳${(paisa / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
 
 export function quote(input: QuoteInput): PriceQuote {
   const requested = normaliseLines(input.lines, input.settings);
@@ -237,7 +246,20 @@ export function quote(input: QuoteInput): PriceQuote {
   });
 
   const subtotal = lines.reduce((sum, line) => sum + line.unitPrice * line.qty + line.printFee, 0);
-  const discountTotal = lines.reduce((sum, line) => sum + line.discount, 0);
+  const offerDiscount = lines.reduce((sum, line) => sum + line.discount, 0);
+  let coupon: PriceQuote['coupon'] = null;
+  if (input.coupon) {
+    const outcome = couponDiscount(input.coupon.rule, subtotal - offerDiscount);
+    if (outcome.shortBy !== null) {
+      throw new PricingError(
+        'COUPON_MIN_ORDER',
+        `Add ${taka(outcome.shortBy)} more to use the code ${input.coupon.code}`,
+        { shortBy: outcome.shortBy },
+      );
+    }
+    coupon = { id: input.coupon.id, code: input.coupon.code, discount: outcome.discount };
+  }
+  const discountTotal = offerDiscount + (coupon?.discount ?? 0);
   const merchandiseTotal = subtotal - discountTotal;
   const deliveryFee = calculateDeliveryFee(
     merchandiseTotal,
@@ -254,6 +276,7 @@ export function quote(input: QuoteInput): PriceQuote {
     subtotal,
     discountTotal,
     offers: discounts.applied,
+    coupon,
     deliveryFee,
     total,
   };

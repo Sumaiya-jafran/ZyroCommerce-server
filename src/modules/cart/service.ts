@@ -12,6 +12,7 @@ import {
   resolveUnitPrice,
   type PricingSettings,
 } from '../../domain/pricing.js';
+import { couponDiscount } from '../../domain/coupons.js';
 import { applyOffers, type AppliedOffer } from '../../domain/offers.js';
 import { randomToken, sha256Hex } from '../../lib/crypto.js';
 import { AppError } from '../../lib/errors.js';
@@ -24,6 +25,14 @@ import {
   type OfferSummary,
 } from '../offers/live.js';
 import { getDeliverySettings, getPricingSettings } from '../settings/service.js';
+import {
+  checkCoupon,
+  couponError,
+  couponProblemMessage,
+  couponRuleOf,
+  normaliseCouponCode,
+  type CouponProblem,
+} from '../coupons/rules.js';
 
 /** Carts not touched for this long are ignored and later deleted. */
 export const CART_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -62,9 +71,11 @@ export interface CartView {
   itemCount: number;
   /** Sum of lines without an issue, before offers. */
   subtotal: number;
-  /** Offer savings on those lines. */
+  /** Offer savings on those lines plus the coupon. */
   discountTotal: number;
   offers: AppliedOffer[];
+  /** The coupon code entered, if any, and whether it takes anything off now (A-102). */
+  coupon: CartCoupon | null;
   /** Only when a district was given and the cart can be checked out. */
   deliveryFee: number | null;
   total: number | null;
@@ -72,6 +83,16 @@ export interface CartView {
   limits: { maxQtyPerVariant: number; maxItemsPerOrder: number };
   /** False when the cart is empty, a line has an issue, or a limit is exceeded. */
   canCheckout: boolean;
+}
+
+export interface CartCoupon {
+  code: string;
+  discount: number;
+  /** Why it takes nothing off right now; checkout refuses the order until it is fixed or removed. */
+  problem: CouponProblem | 'MIN_ORDER' | null;
+  message: string | null;
+  /** With MIN_ORDER: how much more to add. */
+  shortBy: number | null;
 }
 
 const cartError = (code: string, message: string, details?: Record<string, unknown>) =>
@@ -143,7 +164,14 @@ export async function resolveCart(
         update: { qty },
       });
     }
-    await tx.cart.update({ where: { id: userCart.id }, data: { expiresAt: expiry(now) } });
+    await tx.cart.update({
+      where: { id: userCart.id },
+      data: {
+        expiresAt: expiry(now),
+        // A code entered as a guest comes along unless the account's cart already has one.
+        ...(guest.couponCode && !userCart.couponCode ? { couponCode: guest.couponCode } : {}),
+      },
+    });
     await tx.cart.delete({ where: { id: guest.id } });
     return userCart.id;
   });
@@ -378,7 +406,34 @@ export async function viewCart(
     line.discount = discount;
     line.lineTotal -= discount;
   }
-  const discountTotal = offerResult.applied.reduce((sum, offer) => sum + offer.discount, 0);
+  const offerDiscount = offerResult.applied.reduce((sum, offer) => sum + offer.discount, 0);
+
+  // The coupon applies after offers (Q-38). Its per-customer limit is checked here only for
+  // signed-in shoppers; checkout checks it again by phone number.
+  let coupon: CartCoupon | null = null;
+  const cart = cartId
+    ? await db.cart.findUnique({
+        where: { id: cartId },
+        select: { couponCode: true, userId: true },
+      })
+    : null;
+  if (cart?.couponCode) {
+    const check = await checkCoupon(db, cart.couponCode, now, { phone: null, userId: cart.userId });
+    coupon = { code: cart.couponCode, discount: 0, problem: null, message: null, shortBy: null };
+    if (!check.ok) {
+      coupon.problem = check.problem;
+      coupon.message = couponProblemMessage(check.problem);
+    } else if (ok.length > 0) {
+      const outcome = couponDiscount(couponRuleOf(check.coupon), subtotal - offerDiscount);
+      coupon.discount = outcome.discount;
+      if (outcome.shortBy !== null) {
+        coupon.problem = 'MIN_ORDER';
+        coupon.shortBy = outcome.shortBy;
+        coupon.message = `Add ৳${(outcome.shortBy / 100).toLocaleString('en-US')} more to use this code`;
+      }
+    }
+  }
+  const discountTotal = offerDiscount + (coupon?.discount ?? 0);
   const itemCount = lines.reduce((sum, line) => sum + line.qty, 0);
   const canCheckout =
     lines.length > 0 &&
@@ -387,7 +442,9 @@ export async function viewCart(
     lines.every((line) => line.qty <= settings.maxQtyPerVariant);
 
   let deliveryFee: number | null = null;
-  if (districtId !== undefined && canCheckout) {
+  // A code that cannot be used must be fixed or removed before checkout.
+  const ready = canCheckout && !coupon?.problem;
+  if (districtId !== undefined && ready) {
     const delivery = await getDeliverySettings(db);
     try {
       deliveryFee = calculateDeliveryFee(
@@ -407,10 +464,36 @@ export async function viewCart(
     subtotal,
     discountTotal,
     offers: offerResult.applied,
+    coupon,
     deliveryFee,
     total: deliveryFee === null ? null : subtotal - discountTotal + deliveryFee,
     freeDeliveryThreshold: settings.freeDeliveryThreshold,
     limits,
-    canCheckout,
+    canCheckout: ready,
   };
+}
+
+/** Puts a coupon code on the cart (A-102). Unknown, ended or used-up codes are refused. */
+export async function applyCoupon(
+  prisma: PrismaClient,
+  cartId: string | null,
+  rawCode: string,
+  now: Date,
+): Promise<void> {
+  if (!cartId) throw cartError('EMPTY_CART', 'Add something to your cart before using a code');
+  const cart = await prisma.cart.findUnique({ where: { id: cartId }, select: { userId: true } });
+  const check = await checkCoupon(prisma, rawCode, now, {
+    phone: null,
+    userId: cart?.userId ?? null,
+  });
+  if (!check.ok) throw couponError(check.problem);
+  await prisma.cart.update({
+    where: { id: cartId },
+    data: { couponCode: normaliseCouponCode(rawCode) },
+  });
+}
+
+export async function removeCoupon(prisma: PrismaClient, cartId: string | null): Promise<void> {
+  if (!cartId) return;
+  await prisma.cart.update({ where: { id: cartId }, data: { couponCode: null } });
 }

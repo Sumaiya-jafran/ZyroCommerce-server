@@ -89,6 +89,8 @@ export const AdminOrderSchema = z.object({
   subtotal: z.number().int(),
   deliveryFee: z.number().int(),
   discountTotal: z.number().int(),
+  /** The coupon used, if any; its discount is part of discountTotal (A-102). */
+  coupon: z.object({ code: z.string(), discount: z.number().int() }).nullable(),
   total: z.number().int(),
   paidAmount: z.number().int(),
   refundedAmount: z.number().int(),

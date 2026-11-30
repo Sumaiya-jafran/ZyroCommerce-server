@@ -211,6 +211,18 @@ Admin-created offers with a banner, products and an end time (PRD FR-R2-01 to 05
 
 Types: `PERCENT_OFF` (`percentOff` 1 to 90), `BOGO` (`buyQty`, `getQty` 1 to 5, `getPercentOff` 1 to 100) and `BUNDLE` (`bundleSize` 2 or 3, `bundlePrice` in paisa). Product cards, product pages and cart lines carry the live `offer` so the storefront can show badges and countdowns.
 
+## Coupons (Release 2)
+
+Coupon codes (PRD FR-R2-06 to 08, decision A-102). The discount is a pure function in `src/domain/coupons.ts`; who may use a code is checked in `src/modules/coupons/rules.ts`, in the cart and again at checkout under a per-coupon lock.
+
+| Route                                                   | Permission                   | What it does                                                           |
+| ------------------------------------------------------- | ---------------------------- | ---------------------------------------------------------------------- |
+| `PUT /cart/coupon` (`code`), `DELETE /cart/coupon`      | Shopper (guest or signed in) | Puts a code on the cart or takes it off; tries are rate limited per IP |
+| `GET/POST /admin/coupons`, `GET/PUT /admin/coupons/:id` | Manage offers and coupons    | List with uses, create, edit (a used code cannot be renamed)           |
+| `POST /admin/coupons/:id/status`                        | Manage offers and coupons    | Switch on (`ACTIVE`) or off (`DISABLED`)                               |
+
+Types: `PERCENT` (`percentOff` 1 to 90, optional `maxDiscount`) and `FIXED` (`amountOff`), with `minOrder`, `startsAt`, optional `endsAt`, `usageLimit` and `perCustomerLimit` (1 when left out, `null` for no limit). The cart view returns `coupon` with its discount or the problem (`MIN_ORDER` with `shortBy`, `EXPIRED`, …); orders keep `couponCode` and `couponDiscount`.
+
 ## Admin orders, customers and the job worker
 
 | Route                                                                                              | Permission                                      | What                                                                                               |
