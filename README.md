@@ -211,6 +211,10 @@ Admin-created offers with a banner, products and an end time (PRD FR-R2-01 to 05
 
 Types: `PERCENT_OFF` (`percentOff` 1 to 90), `BOGO` (`buyQty`, `getQty` 1 to 5, `getPercentOff` 1 to 100) and `BUNDLE` (`bundleSize` 2 or 3, `bundlePrice` in paisa). Product cards, product pages and cart lines carry the live `offer` so the storefront can show badges and countdowns.
 
+## Product CSV import (Release 2)
+
+`POST /admin/catalog/products/import` (Manage products; multipart `file`, `apply=false|true`) reads the export's columns (decision A-103, code in `src/modules/admin-catalog/import.ts`, parser in `src/lib/csv-parse.ts`). `apply=false` returns every row with its changes or problems and writes nothing; `apply=true` writes all rows in one transaction, or nothing if any row has a problem. New products are drafts; opening stock (`stock`) applies to new sizes only and needs Manage stock.
+
 ## Coupons (Release 2)
 
 Coupon codes (PRD FR-R2-06 to 08, decision A-102). The discount is a pure function in `src/domain/coupons.ts`; who may use a code is checked in `src/modules/coupons/rules.ts`, in the cart and again at checkout under a per-coupon lock.

@@ -16,6 +16,7 @@ import { adjustStock, resolveQuarantine } from '../inventory/service.js';
 import type { ImageStorage } from '../media/storage.js';
 import { getSetting } from '../settings/service.js';
 import { addProductImage, arrangeImages, deleteImage, updateImageAlt } from './images.js';
+import { IMPORT_MAX_ROWS, importProductsCsv } from './import.js';
 import { listAdminProducts, listMovements, productsCsv, stockAttention } from './queries.js';
 import { createReference, createSizeChart, listReference, SizeChartRows } from './reference.js';
 import {
@@ -359,6 +360,62 @@ export function adminCatalogRouter(
     },
     async ({ params, body }, { req, auth: staff }) =>
       updateVariant(prisma, params.id, body, staff.actor, rid(req)),
+  );
+
+  const ImportAction = z.enum(['CREATE', 'UPDATE', 'UNCHANGED']).nullable();
+  router.post('/products/import', uploadGuard(auth.config.secureCookies));
+  defineRoute(
+    router,
+    registry,
+    mount,
+    {
+      method: 'post',
+      path: '/products/import',
+      access: manage,
+      summary: `Imports products and sizes from CSV (multipart field "file", same columns as the export, at most ${String(IMPORT_MAX_ROWS)} rows). apply=false only checks the file and lists the changes; apply=true writes every row or none.`,
+      tags,
+      body: z.object({ apply: z.enum(['true', 'false']).default('false') }),
+      bodyType: 'multipart',
+      response: z.object({
+        applied: z.boolean(),
+        rows: z.array(
+          z.object({
+            row: z.number().int(),
+            slug: z.string(),
+            sku: z.string(),
+            product: ImportAction,
+            variant: ImportAction,
+            changes: z.array(z.string()),
+            errors: z.array(z.string()),
+          }),
+        ),
+        summary: z.object({
+          productsCreated: z.number().int(),
+          productsUpdated: z.number().int(),
+          sizesCreated: z.number().int(),
+          sizesUpdated: z.number().int(),
+          unchanged: z.number().int(),
+          rowsWithErrors: z.number().int(),
+        }),
+      }),
+    },
+    async ({ body }, { req, auth: staff }) => {
+      const file = req.file;
+      if (!file) throw new AppError(400, 'BAD_UPLOAD', 'Send one CSV file in the "file" field');
+      if (file.size > 2_000_000) {
+        throw new AppError(413, 'FILE_TOO_LARGE', 'CSV files can be up to 2 MB');
+      }
+      const text = new TextDecoder('utf-8', { fatal: false }).decode(file.buffer);
+      if (text.includes('\uFFFD')) {
+        throw new AppError(422, 'INVALID_CSV', 'Save the file as CSV UTF-8 and try again');
+      }
+      return importProductsCsv(prisma, text, {
+        apply: body.apply === 'true',
+        actor: staff.actor,
+        canSetStock: staff.permissions.has('STOCK_MANAGE'),
+        requestId: rid(req),
+      });
+    },
   );
 
   router.post('/products/:id/images', uploadGuard(auth.config.secureCookies));

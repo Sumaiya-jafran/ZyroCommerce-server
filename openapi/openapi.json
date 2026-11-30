@@ -6404,6 +6404,201 @@
         ]
       }
     },
+    "/admin/catalog/products/import": {
+      "post": {
+        "summary": "Imports products and sizes from CSV (multipart field \"file\", same columns as the export, at most 2000 rows). apply=false only checks the file and lists the changes; apply=true writes every row or none.",
+        "tags": [
+          "admin-catalog"
+        ],
+        "x-access": {
+          "kind": "staff",
+          "permissions": [
+            "PRODUCTS_MANAGE"
+          ]
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "applied": {
+                      "type": "boolean"
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "row": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "slug": {
+                            "type": "string"
+                          },
+                          "sku": {
+                            "type": "string"
+                          },
+                          "product": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "CREATE",
+                                  "UPDATE",
+                                  "UNCHANGED"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "variant": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "CREATE",
+                                  "UPDATE",
+                                  "UNCHANGED"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "changes": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "errors": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "row",
+                          "slug",
+                          "sku",
+                          "product",
+                          "variant",
+                          "changes",
+                          "errors"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "summary": {
+                      "type": "object",
+                      "properties": {
+                        "productsCreated": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "productsUpdated": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "sizesCreated": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "sizesUpdated": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "unchanged": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "rowsWithErrors": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "productsCreated",
+                        "productsUpdated",
+                        "sizesCreated",
+                        "sizesUpdated",
+                        "unchanged",
+                        "rowsWithErrors"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "applied",
+                    "rows",
+                    "summary"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminSession": [],
+            "csrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "apply": {
+                    "default": "false",
+                    "type": "string",
+                    "enum": [
+                      "true",
+                      "false"
+                    ]
+                  },
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/catalog/reference": {
       "get": {
         "summary": "Categories, leagues, teams, brands and size charts for the product form.",

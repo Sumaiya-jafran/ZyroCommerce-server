@@ -221,6 +221,20 @@ FR-R2-08
 Admin
 Per-customer limits count orders by phone number and by account; cancelled orders do not count. Every coupon change is written to the audit log
 R2
+Functional requirements (Release 2): CSV product import
+Added 2026-11-30 (decisions.md A-103).
+ID
+Area
+Requirement
+Priority
+FR-R2-09
+Admin
+Staff with the "Manage products" permission import products and sizes from a CSV file with the same columns as the CSV export. Products are matched by web address (slug) and sizes by SKU; new products are created as drafts
+R2
+FR-R2-10
+Admin
+An import first shows what each row would change, with every problem listed by row; it is applied only when the person confirms, and then all rows are saved or none. Imports never change the stock of existing sizes, and price changes are written to the audit log
+R2
 Order and payment lifecycle
 Order status and payment status are two independent state machines. Neither field is derived from the other.
 • Order status: PENDING → CONFIRMED → PROCESSING → SHIPPED → DELIVERED. Exception states: CANCELLED, RETURNED, FAILED, ON_HOLD.
