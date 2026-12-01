@@ -23502,7 +23502,7 @@
     },
     "/catalog/filters": {
       "get": {
-        "summary": "Values for the shop filters: categories, leagues, teams, brands and sizes.",
+        "summary": "Values for the shop filters: categories, leagues, teams, brands, sizes and colours.",
         "tags": [
           "catalog"
         ],
@@ -23637,6 +23637,27 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "colours": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "productCount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "productCount"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
@@ -23644,7 +23665,8 @@
                     "leagues",
                     "teams",
                     "brands",
-                    "sizes"
+                    "sizes",
+                    "colours"
                   ],
                   "additionalProperties": false
                 }
@@ -24096,6 +24118,16 @@
             "schema": {
               "type": "string",
               "maxLength": 100
+            }
+          },
+          {
+            "name": "colour",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
             }
           },
           {

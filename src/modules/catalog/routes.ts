@@ -65,6 +65,8 @@ const ProductListQuery = z
           .filter((s) => s.length > 0 && s.length <= 10),
       )
       .optional(),
+    /** A variant colour from /catalog/filters, e.g. "Blue". Matched without regard to case. */
+    colour: z.string().trim().min(1).max(40).optional(),
     minPrice: Money.optional(),
     maxPrice: Money.optional(),
     inStock: z
@@ -199,7 +201,8 @@ export function catalogRouter(
       method: 'get',
       path: '/filters',
       access: access.public,
-      summary: 'Values for the shop filters: categories, leagues, teams, brands and sizes.',
+      summary:
+        'Values for the shop filters: categories, leagues, teams, brands, sizes and colours.',
       tags: ['catalog'],
       response: z.object({
         categories: z.array(
@@ -222,6 +225,7 @@ export function catalogRouter(
         ),
         brands: z.array(Named),
         sizes: z.array(z.string()),
+        colours: z.array(z.object({ name: z.string(), productCount: z.number().int() })),
       }),
     },
     async (_input, { res }) => {

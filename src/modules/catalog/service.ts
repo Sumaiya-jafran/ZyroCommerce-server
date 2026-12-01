@@ -15,6 +15,8 @@ export interface ProductQuery {
   team?: string | undefined;
   brand?: string | undefined;
   sizes?: string[] | undefined;
+  /** Variant colour, matched without regard to case (PRD: filter by colour). */
+  colour?: string | undefined;
   minPrice?: number | undefined;
   maxPrice?: number | undefined;
   inStock?: boolean | undefined;
@@ -154,6 +156,9 @@ export async function listProducts(
     query.sizes && query.sizes.length > 0
       ? Prisma.sql`AND v."size" IN (${Prisma.join(query.sizes)})`
       : Prisma.empty;
+  const colourFilter = query.colour
+    ? Prisma.sql`AND LOWER(v."colour") = LOWER(${query.colour})`
+    : Prisma.empty;
 
   const where: Prisma.Sql[] = [Prisma.sql`p."status" = 'PUBLISHED'`];
   if (query.category) {
@@ -188,7 +193,7 @@ export async function listProducts(
              BOOL_OR(v."stockQty" > 0) AS in_stock
       FROM "ProductVariant" v
       JOIN "Product" p ON p."id" = v."productId"
-      WHERE v."isActive" ${sizeFilter}
+      WHERE v."isActive" ${sizeFilter} ${colourFilter}
       GROUP BY v."productId"
     )
     SELECT p."id", COUNT(*) OVER () AS total
@@ -329,7 +334,7 @@ export async function getProductBySlug(
 
 export async function getFilters(prisma: PrismaClient) {
   const published = { status: 'PUBLISHED' as const };
-  const [categories, leagues, teams, brands, sizes] = await Promise.all([
+  const [categories, leagues, teams, brands, sizes, colours] = await Promise.all([
     prisma.category.findMany({
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
       select: {
@@ -365,6 +370,14 @@ export async function getFilters(prisma: PrismaClient) {
       distinct: ['size'],
       select: { size: true },
     }),
+    // Colours as staff typed them, grouped without regard to case, with how many products have each.
+    prisma.$queryRaw<{ name: string; productCount: bigint }[]>`
+      SELECT MIN(v."colour") AS name, COUNT(DISTINCT v."productId") AS "productCount"
+      FROM "ProductVariant" v
+      JOIN "Product" p ON p."id" = v."productId"
+      WHERE v."isActive" AND p."status" = 'PUBLISHED' AND TRIM(v."colour") <> ''
+      GROUP BY LOWER(TRIM(v."colour"))
+      ORDER BY 1`,
   ]);
   const parentSlug = new Map(categories.map((c) => [c.id, c.slug]));
   return {
@@ -384,6 +397,7 @@ export async function getFilters(prisma: PrismaClient) {
     })),
     brands,
     sizes: sizes.map((s) => s.size).sort((a, b) => sizeRank(a) - sizeRank(b) || a.localeCompare(b)),
+    colours: colours.map((c) => ({ name: c.name.trim(), productCount: Number(c.productCount) })),
   };
 }
 

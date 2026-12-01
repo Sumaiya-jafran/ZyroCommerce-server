@@ -179,6 +179,12 @@ describe('product listing', () => {
     expect((await list('inStock=true')).total).toBe(11);
   });
 
+  it('filters by colour without regard to case', async () => {
+    expect((await list('colour=Red')).total).toBe(3);
+    expect((await list('colour=red')).total).toBe(3);
+    expect((await list('colour=Purple')).total).toBe(0);
+  });
+
   it('searches names, teams and leagues, and tolerates small typos', async () => {
     expect((await list('q=falcons')).items.map((p) => p.slug)).toContain(
       'padma-falcons-home-jersey-2026',
@@ -198,7 +204,7 @@ describe('product listing', () => {
   });
 
   it('rejects unknown parameters and bad values', async () => {
-    await request(app()).get('/catalog/products?colour=red').expect(400);
+    await request(app()).get('/catalog/products?material=mesh').expect(400);
     await request(app()).get('/catalog/products?sort=cheapest').expect(400);
     await request(app()).get('/catalog/products?pageSize=500').expect(400);
   });
@@ -259,8 +265,19 @@ describe('product page', () => {
     const filters = (await request(app()).get('/catalog/filters').expect(200)).body as {
       sizes: string[];
       leagues: unknown[];
+      colours: { name: string; productCount: number }[];
     };
     expect(filters.sizes).toEqual(['S', 'M', 'L', 'XL', 'XXL']);
+    expect(filters.colours).toContainEqual({ name: 'Red', productCount: 3 });
+    expect(filters.colours.map((c) => c.name)).toEqual([
+      'Black',
+      'Blue',
+      'Green',
+      'Orange',
+      'Red',
+      'White',
+      'Yellow',
+    ]);
     expect(filters.leagues).toHaveLength(2);
     const sitemap = (await request(app()).get('/catalog/sitemap').expect(200)).body as {
       products: unknown[];
