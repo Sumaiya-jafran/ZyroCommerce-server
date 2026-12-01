@@ -40,7 +40,7 @@ function likePattern(q: string): string {
   return `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 }
 
-const productInclude = (now: Date) =>
+export const productInclude = (now: Date) =>
   ({
     team: { select: { name: true, slug: true } },
     league: { select: { name: true, slug: true } },
@@ -49,7 +49,9 @@ const productInclude = (now: Date) =>
     offers: liveOfferOfProduct(now),
   }) satisfies Prisma.ProductInclude;
 
-type ProductWithCard = Prisma.ProductGetPayload<{ include: ReturnType<typeof productInclude> }>;
+export type ProductWithCard = Prisma.ProductGetPayload<{
+  include: ReturnType<typeof productInclude>;
+}>;
 
 export interface ProductCard {
   id: string;
@@ -132,6 +134,11 @@ function toCard(product: ProductWithCard, sizes: readonly string[] | undefined):
     sizes: cardSizes(variants),
     offer: offerOf(product),
   };
+}
+
+/** A product as a storefront card, with every active size (wishlist, A-106). */
+export function toProductCard(product: ProductWithCard): ProductCard {
+  return toCard(product, undefined);
 }
 
 export interface ProductPage {

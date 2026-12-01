@@ -74,6 +74,7 @@ model User {
   orders         Order[]           @relation("orderUser")
   customer       Customer?
   cart           Cart?
+  wishlist       WishlistItem[]
 }
 
 model Session {
@@ -228,6 +229,21 @@ model Address {
   @@index([userId])
 }
 
+/// A product a signed-in customer saved (R2-4, FR-R2-14). One row per customer and product.
+model WishlistItem {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  userId    String   @db.Uuid
+  productId String   @db.Uuid
+  /// When it was saved; only restocks after this count as "back in stock".
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+  @@index([userId, createdAt])
+  @@index([productId])
+}
+
 // ---------- Catalogue ----------
 
 enum ProductStatus {
@@ -318,6 +334,7 @@ model Product {
   images          ProductImage[]
   variants        ProductVariant[]
   offers          OfferProduct[]
+  wishlistedBy    WishlistItem[]
 
   @@index([status, categoryId])
   @@index([status, popularityScore])

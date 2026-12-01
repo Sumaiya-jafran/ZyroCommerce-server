@@ -253,6 +253,24 @@ FR-R2-13
 Orders
 The order copies the print and its price into the line. The print shows on the cart, checkout, order confirmation, tracking, account orders, the confirmation email, the admin order (with a "print before packing" list) and the invoice. Staff can add prints to manual orders. Printed items can be returned only when faulty: staff must mark the return as faulty and say what is wrong
 R2
+Functional requirements (Release 2): wishlist
+Added 2026-12-01 from the Release 2 plan (decisions.md A-106).
+ID
+Area
+Requirement
+Priority
+FR-R2-14
+Storefront
+Signed-in customers save a product to their wishlist, or remove it, with a heart on product cards and the product page. Signed-out shoppers who tap a heart are asked to log in and come back to the same page. A customer can keep up to 100 saved products; only published products can be saved
+R2
+FR-R2-15
+Account
+The wishlist page lists saved products, newest first, with the current price, offer and stock of each. Sold-out products stay on the list with the WhatsApp restock question; products the shop takes off the store stay until the customer removes them, marked as no longer sold
+R2
+FR-R2-16
+Account
+Each saved product shows "Back in stock" with the sizes that went from sold out to in stock after it was saved, for 14 days and while the size can still be bought. This is shown on the page only; no email or SMS is sent
+R2
 Order and payment lifecycle
 Order status and payment status are two independent state machines. Neither field is derived from the other.
 • Order status: PENDING → CONFIRMED → PROCESSING → SHIPPED → DELIVERED. Exception states: CANCELLED, RETURNED, FAILED, ON_HOLD.
