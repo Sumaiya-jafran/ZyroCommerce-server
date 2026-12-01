@@ -144,6 +144,7 @@ function toAdminOrder(
     paymentMethod: order.paymentMethod,
     nextStatuses: nextStatuses(order.status, order.holdFromStatus),
     returnWindowOpen: returnWindowOpen(order.deliveredAt, windowDays, options.now),
+    hasPrintedItems: order.items.some((i) => i.printText !== null),
     customerId: order.customerId,
     contactVisible: full,
     customer: {
@@ -170,6 +171,10 @@ function toAdminOrder(
       originalUnitPrice: i.originalUnitPrice,
       discount: i.discount,
       offerTitle: i.offerTitle,
+      printText: i.printText,
+      printName: i.printName,
+      printNumber: i.printNumber,
+      printFee: i.printFee,
       lineTotal: i.lineTotal,
     })),
     subtotal: order.subtotal,

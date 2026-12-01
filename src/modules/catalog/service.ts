@@ -256,6 +256,8 @@ export interface ProductDetail {
   originalPrice: number;
   inStock: boolean;
   offer: OfferSummary | null;
+  /** Name and number printing (R2-3); null when this jersey is not printed. */
+  printing: { price: number; nameMaxLength: number; numberMax: number } | null;
 }
 
 /** Size chart rows are JSON in the database; anything malformed is not shown. */
@@ -329,6 +331,13 @@ export async function getProductBySlug(
     originalPrice: card.originalPrice,
     inStock: card.inStock,
     offer: card.offer,
+    printing: product.printEnabled
+      ? {
+          price: product.printPrice,
+          nameMaxLength: product.printNameMax,
+          numberMax: product.printNumberMax,
+        }
+      : null,
   };
 }
 

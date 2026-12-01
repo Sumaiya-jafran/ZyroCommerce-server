@@ -114,6 +114,13 @@ const ProductDetailSchema = z.object({
   originalPrice: z.number().int(),
   inStock: z.boolean(),
   offer: OfferSummarySchema.nullable(),
+  printing: z
+    .object({
+      price: z.number().int(),
+      nameMaxLength: z.number().int(),
+      numberMax: z.number().int(),
+    })
+    .nullable(),
 });
 
 /** Public catalogue. Responses are the same for everyone, so short shared caching is safe. */

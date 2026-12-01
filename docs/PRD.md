@@ -235,6 +235,24 @@ FR-R2-10
 Admin
 An import first shows what each row would change, with every problem listed by row; it is applied only when the person confirms, and then all rows are saved or none. Imports never change the stock of existing sizes, and price changes are written to the audit log
 R2
+Functional requirements (Release 2): name and number printing
+Added 2026-12-01 from the approved Release 2 defaults (decisions.md A-105).
+ID
+Area
+Requirement
+Priority
+FR-R2-11
+Admin
+Staff with the "Manage products" permission switch name and number printing on or off per product and set its price per item (the same for a name, a number or both), the longest name (1 to 20 characters, default 12) and the highest number (0 to 99, default 99). Printing setting changes are written to the audit log
+R2
+FR-R2-12
+Storefront
+On a product with printing, the shopper may add a name, a number or both to the chosen size, with a live preview. Each print is its own cart line; the server checks the print against the product's limits when it is added and again at checkout, and adds the printing price per item. Offers never discount the printing price; a coupon applies to the amount after offers, printing included
+R2
+FR-R2-13
+Orders
+The order copies the print and its price into the line. The print shows on the cart, checkout, order confirmation, tracking, account orders, the confirmation email, the admin order (with a "print before packing" list) and the invoice. Staff can add prints to manual orders. Printed items can be returned only when faulty: staff must mark the return as faulty and say what is wrong
+R2
 Order and payment lifecycle
 Order status and payment status are two independent state machines. Neither field is derived from the other.
 • Order status: PENDING → CONFIRMED → PROCESSING → SHIPPED → DELIVERED. Exception states: CANCELLED, RETURNED, FAILED, ON_HOLD.
@@ -350,7 +368,7 @@ Order
 id, order_number, user_id (nullable), customer snapshot (name, phone, email, address fields, delivery instructions), order_status, subtotal, delivery_fee, discount, total, placed_at
 Snapshot never depends on live User or Address rows
 OrderItem
-id, order_id, variant_id, product_name, sku, size, colour, unit_price, discount, qty, print_text (nullable), line_total
+id, order_id, variant_id, product_name, sku, size, colour, unit_price, discount, qty, print_text (nullable), print_name (nullable), print_number (nullable), print_fee, line_total
 Copies purchase-time data
 OrderStatusEvent
 id, order_id, from_status, to_status, actor_id, created_at

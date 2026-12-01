@@ -3,15 +3,24 @@
  * httpOnly cookie, stored only as a hash; a signed-in customer's cart is found by user id. When a
  * customer signs in with a guest cart, the guest items are merged into their cart.
  *
- * The cart holds variant ids and quantities only. Prices, availability and stock are read live
+ * The cart holds variant ids, quantities and what to print (R2-3) only. Prices, availability and stock are read live
  * every time the cart is shown and again at checkout, so a cart never holds a stale price.
  */
 import {
   calculateDeliveryFee,
+  lineKey,
   PricingError,
   resolveUnitPrice,
   type PricingSettings,
 } from '../../domain/pricing.js';
+import {
+  normalisePrint,
+  PrintError,
+  printKey,
+  type Print,
+  type PrintRequest,
+} from '../../domain/printing.js';
+import { printSettingsOf } from '../orders/create.js';
 import { couponDiscount } from '../../domain/coupons.js';
 import { applyOffers, type AppliedOffer } from '../../domain/offers.js';
 import { randomToken, sha256Hex } from '../../lib/crypto.js';
@@ -43,9 +52,11 @@ export interface CartOwner {
   guestToken: string | null;
 }
 
-export type LineIssue = 'UNAVAILABLE' | 'OUT_OF_STOCK' | 'NOT_ENOUGH_STOCK';
+export type LineIssue = 'UNAVAILABLE' | 'OUT_OF_STOCK' | 'NOT_ENOUGH_STOCK' | 'PRINT_UNAVAILABLE';
 
 export interface CartLine {
+  /** The cart line's own id; one size and colour can have several lines with different prints. */
+  lineId: string;
   variantId: string;
   productName: string;
   productSlug: string;
@@ -57,7 +68,13 @@ export interface CartLine {
   originalUnitPrice: number;
   /** Taken off this line by a live offer (A-97). */
   discount: number;
-  /** unitPrice x qty - discount. */
+  /** Name and number printed on every item of this line (R2-3). */
+  print: Print | null;
+  /** Printing price per item now; 0 without printing. */
+  printUnitPrice: number;
+  /** printUnitPrice x qty. */
+  printFee: number;
+  /** unitPrice x qty + printFee - discount. */
   lineTotal: number;
   /** The live offer this product is part of, even before it takes anything off. */
   offer: OfferSummary | null;
@@ -155,12 +172,28 @@ export async function resolveCart(
         include: { items: true },
       });
     }
-    const existing = new Map(userCart.items.map((item) => [item.variantId, item.qty]));
+    const keyOf = (item: { variantId: string; printKey: string }) =>
+      `${item.variantId}#${item.printKey}`;
+    const existing = new Map(userCart.items.map((item) => [keyOf(item), item.qty]));
     for (const item of guest.items) {
-      const qty = Math.min((existing.get(item.variantId) ?? 0) + item.qty, maxQtyPerVariant);
+      const qty = Math.min((existing.get(keyOf(item)) ?? 0) + item.qty, maxQtyPerVariant);
+      const where = {
+        cartId_variantId_printKey: {
+          cartId: userCart.id,
+          variantId: item.variantId,
+          printKey: item.printKey,
+        },
+      };
       await tx.cartItem.upsert({
-        where: { cartId_variantId: { cartId: userCart.id, variantId: item.variantId } },
-        create: { cartId: userCart.id, variantId: item.variantId, qty },
+        where,
+        create: {
+          cartId: userCart.id,
+          variantId: item.variantId,
+          printKey: item.printKey,
+          printName: item.printName,
+          printNumber: item.printNumber,
+          qty,
+        },
         update: { qty },
       });
     }
@@ -221,22 +254,30 @@ async function loadOrCreate(
   return { cartId: cart.id, newGuestToken: token };
 }
 
-/** Checks a requested quantity for one variant against availability, stock and the limits. */
+/**
+ * Checks a cart line's new quantity against availability, stock and the limits. Lines of one
+ * size with different prints share that size's stock and its per-size limit.
+ */
 async function checkQuantity(
   tx: Tx,
   cartId: string,
-  variantId: string,
-  qty: number,
+  line: { id: string | null; variantId: string; qty: number },
   settings: PricingSettings,
 ): Promise<void> {
   const variant = await tx.productVariant.findUnique({
-    where: { id: variantId },
+    where: { id: line.variantId },
     select: { isActive: true, stockQty: true, product: { select: { status: true } } },
   });
   if (!variant?.isActive || variant.product.status !== 'PUBLISHED') {
     throw cartError('ITEM_UNAVAILABLE', 'This item is no longer available');
   }
-  if (qty > settings.maxQtyPerVariant) {
+  const otherLines = line.id ? { id: { not: line.id } } : {};
+  const sameSize = await tx.cartItem.aggregate({
+    where: { cartId, variantId: line.variantId, ...otherLines },
+    _sum: { qty: true },
+  });
+  const sizeQty = (sameSize._sum.qty ?? 0) + line.qty;
+  if (sizeQty > settings.maxQtyPerVariant) {
     throw cartError(
       'QUANTITY_LIMIT_EXCEEDED',
       `You can buy at most ${String(settings.maxQtyPerVariant)} of one size and colour`,
@@ -244,14 +285,14 @@ async function checkQuantity(
     );
   }
   if (variant.stockQty <= 0) throw cartError('OUT_OF_STOCK', 'This size is sold out');
-  if (variant.stockQty < qty) {
+  if (variant.stockQty < sizeQty) {
     throw cartError('NOT_ENOUGH_STOCK', 'We do not have that many in stock');
   }
   const others = await tx.cartItem.aggregate({
-    where: { cartId, variantId: { not: variantId } },
+    where: { cartId, ...otherLines },
     _sum: { qty: true },
   });
-  if ((others._sum.qty ?? 0) + qty > settings.maxItemsPerOrder) {
+  if ((others._sum.qty ?? 0) + line.qty > settings.maxItemsPerOrder) {
     throw cartError(
       'ORDER_ITEM_LIMIT_EXCEEDED',
       `An order can have at most ${String(settings.maxItemsPerOrder)} items`,
@@ -260,54 +301,107 @@ async function checkQuantity(
   }
 }
 
-/** Adds `qty` of a variant (on top of what is already in the cart). */
+/** Checks the print against the product's settings now (R2-3); null when nothing is printed. */
+async function checkPrint(
+  tx: Tx,
+  variantId: string,
+  request: PrintRequest | null | undefined,
+): Promise<Print | null> {
+  if (!request) return null;
+  const variant = await tx.productVariant.findUnique({
+    where: { id: variantId },
+    select: {
+      product: {
+        select: { printEnabled: true, printPrice: true, printNameMax: true, printNumberMax: true },
+      },
+    },
+  });
+  if (!variant) throw cartError('ITEM_UNAVAILABLE', 'This item is no longer available');
+  return normalisePrint(printSettingsOf(variant.product), request);
+}
+
+/**
+ * Adds `qty` of a variant (on top of what is already in the cart). With a print, the items go on
+ * their own line, so one size can be bought plain and with different names.
+ */
 export async function addItem(
   prisma: PrismaClient,
   owner: CartOwner,
   existingId: string | null,
-  input: { variantId: string; qty: number },
+  input: { variantId: string; qty: number; print?: PrintRequest | null | undefined },
   now: Date,
 ): Promise<MutationResult> {
   return prisma.$transaction(async (tx) => {
     const result = await loadOrCreate(tx, owner, existingId, now);
     const settings = await getPricingSettings(tx);
-    const current = await tx.cartItem.findUnique({
-      where: { cartId_variantId: { cartId: result.cartId, variantId: input.variantId } },
-      select: { qty: true },
-    });
+    const print = await checkPrint(tx, input.variantId, input.print);
+    const where = {
+      cartId_variantId_printKey: {
+        cartId: result.cartId,
+        variantId: input.variantId,
+        printKey: printKey(print),
+      },
+    };
+    const current = await tx.cartItem.findUnique({ where, select: { id: true, qty: true } });
     const qty = (current?.qty ?? 0) + input.qty;
-    await checkQuantity(tx, result.cartId, input.variantId, qty, settings);
+    await checkQuantity(
+      tx,
+      result.cartId,
+      { id: current?.id ?? null, variantId: input.variantId, qty },
+      settings,
+    );
     await tx.cartItem.upsert({
-      where: { cartId_variantId: { cartId: result.cartId, variantId: input.variantId } },
-      create: { cartId: result.cartId, variantId: input.variantId, qty },
+      where,
+      create: {
+        cartId: result.cartId,
+        variantId: input.variantId,
+        qty,
+        printKey: printKey(print),
+        printName: print?.name ?? null,
+        printNumber: print?.number ?? null,
+      },
       update: { qty },
     });
     return result;
   });
 }
 
+/** Which cart line a change is for: its line id, or a variant's plain (unprinted) line. */
+export type LineRef = { lineId: string } | { variantId: string };
+
+async function findLine(tx: Tx, cartId: string, ref: LineRef) {
+  const line =
+    'lineId' in ref
+      ? await tx.cartItem.findFirst({ where: { id: ref.lineId, cartId } })
+      : await tx.cartItem.findUnique({
+          where: {
+            cartId_variantId_printKey: { cartId, variantId: ref.variantId, printKey: '' },
+          },
+        });
+  if (!line) throw new AppError(404, 'NOT_IN_CART', 'This item is not in your cart');
+  return line;
+}
+
 /** Sets a line's quantity. Lowering a quantity is always allowed, so a shopper can fix a line. */
 export async function setItemQty(
   prisma: PrismaClient,
   cartId: string | null,
-  input: { variantId: string; qty: number },
+  input: LineRef & { qty: number },
   now: Date,
 ): Promise<void> {
   if (!cartId) throw new AppError(404, 'NOT_IN_CART', 'This item is not in your cart');
   await prisma.$transaction(async (tx) => {
     await lockCart(tx, cartId);
-    const current = await tx.cartItem.findUnique({
-      where: { cartId_variantId: { cartId, variantId: input.variantId } },
-      select: { qty: true },
-    });
-    if (!current) throw new AppError(404, 'NOT_IN_CART', 'This item is not in your cart');
+    const current = await findLine(tx, cartId, input);
     if (input.qty > current.qty) {
-      await checkQuantity(tx, cartId, input.variantId, input.qty, await getPricingSettings(tx));
+      await checkQuantity(
+        tx,
+        cartId,
+        { id: current.id, variantId: current.variantId, qty: input.qty },
+        await getPricingSettings(tx),
+      );
     }
-    await tx.cartItem.update({
-      where: { cartId_variantId: { cartId, variantId: input.variantId } },
-      data: { qty: input.qty },
-    });
+    await tx.cartItem.update({ where: { id: current.id }, data: { qty: input.qty } });
     await tx.cart.update({ where: { id: cartId }, data: { expiresAt: expiry(now) } });
   });
 }
@@ -315,10 +409,15 @@ export async function setItemQty(
 export async function removeItem(
   prisma: PrismaClient,
   cartId: string | null,
-  variantId: string,
+  ref: LineRef,
 ): Promise<void> {
   if (!cartId) return;
-  await prisma.cartItem.deleteMany({ where: { cartId, variantId } });
+  await prisma.cartItem.deleteMany({
+    where:
+      'lineId' in ref
+        ? { cartId, id: ref.lineId }
+        : { cartId, variantId: ref.variantId, printKey: '' },
+  });
 }
 
 const lineInclude = (now: Date) => ({
@@ -360,18 +459,38 @@ export async function viewCart(
       })
     : [];
 
-  const productIds = new Map(items.map((item) => [item.variantId, item.variant.productId]));
+  // Lines of one size with different prints share that size's stock.
+  const sizeQty = new Map<string, number>();
+  for (const item of items) {
+    sizeQty.set(item.variantId, (sizeQty.get(item.variantId) ?? 0) + item.qty);
+  }
+  const productIds = new Map<string, string>();
   const lines: CartLine[] = items.map((item) => {
     const { variant } = item;
     const { product } = variant;
     const price = resolveUnitPrice({ ...variant, product });
     const status = stockStatus(variant.stockQty, variant.lowStockThreshold);
     let issue: LineIssue | null = null;
+    let print: Print | null = null;
+    if (item.printKey !== '') {
+      print = { name: item.printName, number: item.printNumber };
+      try {
+        // Staff may have switched printing off or tightened its limits since it was added.
+        normalisePrint(printSettingsOf(product), print);
+      } catch (error) {
+        if (!(error instanceof PrintError)) throw error;
+        issue = 'PRINT_UNAVAILABLE';
+      }
+    }
+    const variantQty = sizeQty.get(variant.id) ?? item.qty;
     if (!variant.isActive || product.status !== 'PUBLISHED') issue = 'UNAVAILABLE';
     else if (variant.stockQty <= 0) issue = 'OUT_OF_STOCK';
-    else if (variant.stockQty < item.qty) issue = 'NOT_ENOUGH_STOCK';
+    else if (variant.stockQty < variantQty) issue = 'NOT_ENOUGH_STOCK';
     const image = product.images[0];
+    const printUnitPrice = print ? product.printPrice : 0;
+    productIds.set(item.id, product.id);
     return {
+      lineId: item.id,
       variantId: variant.id,
       productName: product.name,
       productSlug: product.slug,
@@ -382,7 +501,10 @@ export async function viewCart(
       unitPrice: price.unitPrice,
       originalUnitPrice: price.originalUnitPrice,
       discount: 0,
-      lineTotal: price.unitPrice * item.qty,
+      print,
+      printUnitPrice,
+      printFee: printUnitPrice * item.qty,
+      lineTotal: price.unitPrice * item.qty + printUnitPrice * item.qty,
       offer: product.offers[0] ? toOfferSummary(product.offers[0].offer) : null,
       stockStatus: status,
       issue,
@@ -391,18 +513,19 @@ export async function viewCart(
 
   const ok = lines.filter((line) => line.issue === null);
   const subtotal = ok.reduce((sum, line) => sum + line.lineTotal, 0);
-  // Offers only count lines that can be ordered, exactly as checkout prices them.
+  // Offers only count lines that can be ordered, exactly as checkout prices them (same keys).
+  const keyOf = (line: CartLine) => lineKey(line.variantId, line.print);
   const offerResult = applyOffers(
     ok.map((line) => ({
-      key: line.variantId,
-      productId: productIds.get(line.variantId) ?? '',
+      key: keyOf(line),
+      productId: productIds.get(line.lineId) ?? '',
       unitPrice: line.unitPrice,
       qty: line.qty,
     })),
     ok.length > 0 ? await loadLiveOffers(db, now) : [],
   );
   for (const line of ok) {
-    const discount = offerResult.lines.get(line.variantId)?.discount ?? 0;
+    const discount = offerResult.lines.get(keyOf(line))?.discount ?? 0;
     line.discount = discount;
     line.lineTotal -= discount;
   }
@@ -439,7 +562,7 @@ export async function viewCart(
     lines.length > 0 &&
     ok.length === lines.length &&
     itemCount <= settings.maxItemsPerOrder &&
-    lines.every((line) => line.qty <= settings.maxQtyPerVariant);
+    [...sizeQty.values()].every((qty) => qty <= settings.maxQtyPerVariant);
 
   let deliveryFee: number | null = null;
   // A code that cannot be used must be fixed or removed before checkout.

@@ -235,6 +235,9 @@ export async function seedDemoCatalog(prisma: PrismaClient): Promise<number> {
             salePrice: p.salePrice ?? null,
             popularityScore: p.popularity,
             publishedAt: new Date(now - index * 86_400_000),
+            // Name and number printing (R2-3) on current kits; retro shirts are sold as they are.
+            printEnabled: p.category !== 'retro',
+            printPrice: p.category !== 'retro' ? 30_000 : 0,
           },
         });
         await tx.productImage.create({

@@ -3,6 +3,7 @@ import { Router } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
 
+import { PRINT_NAME_MAX_LIMIT, PRINT_NUMBER_MAX_LIMIT } from '../../domain/printing.js';
 import { requestId } from '../../http/client-ip.js';
 import { defineRoute, type RouteRegistry } from '../../http/route.js';
 import { AppError } from '../../lib/errors.js';
@@ -50,6 +51,10 @@ const ProductFieldsSchema = z.object({
   sizeChartId: Id.nullable().optional(),
   originalPrice: Paisa,
   salePrice: Paisa.nullable().optional(),
+  printEnabled: z.boolean().optional(),
+  printPrice: Paisa.optional(),
+  printNameMax: z.number().int().min(1).max(PRINT_NAME_MAX_LIMIT).optional(),
+  printNumberMax: z.number().int().min(0).max(PRINT_NUMBER_MAX_LIMIT).optional(),
   seoTitle: OptionalText(70),
   seoDescription: OptionalText(160),
 });
@@ -90,6 +95,10 @@ export const AdminProductSchema = z.object({
   sizeChart: Named,
   originalPrice: z.number().int(),
   salePrice: z.number().int().nullable(),
+  printEnabled: z.boolean(),
+  printPrice: z.number().int(),
+  printNameMax: z.number().int(),
+  printNumberMax: z.number().int(),
   seoTitle: z.string().nullable(),
   seoDescription: z.string().nullable(),
   publishedAt: z.iso.datetime().nullable(),

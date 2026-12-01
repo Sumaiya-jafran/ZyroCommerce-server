@@ -5,12 +5,28 @@
  */
 import type { Actor } from '../../domain/actor.js';
 import type { PriceQuote, PricingVariant } from '../../domain/pricing.js';
+import { printLabel, type PrintSettings } from '../../domain/printing.js';
 import type { RiskResult } from '../../domain/risk.js';
 import type { OrderChannel } from '../../generated/prisma/enums.js';
 import type { Tx } from '../../lib/prisma.js';
 import { blankToNull } from '../../lib/text.js';
 import { reserveStock } from '../inventory/service.js';
 import { newOrderNumber, type OrderLinkCodec } from './identifiers.js';
+
+/** A product row's printing settings in the shape the pricing code takes (R2-3). */
+export function printSettingsOf(product: {
+  printEnabled: boolean;
+  printPrice: number;
+  printNameMax: number;
+  printNumberMax: number;
+}): PrintSettings {
+  return {
+    enabled: product.printEnabled,
+    price: product.printPrice,
+    nameMaxLength: product.printNameMax,
+    numberMax: product.printNumberMax,
+  };
+}
 
 export type SnapshotVariant = PricingVariant & { productSlug: string; imageUrl: string | null };
 
@@ -49,6 +65,7 @@ export async function loadOrderVariants(
           status: v.product.status,
           originalPrice: v.product.originalPrice,
           salePrice: v.product.salePrice,
+          print: printSettingsOf(v.product),
         },
         productSlug: v.product.slug,
         imageUrl: v.product.images[0]?.url ?? null,
@@ -136,6 +153,9 @@ export async function insertOrder(
             offerId: line.offerId,
             offerTitle: line.offerTitle,
             qty: line.qty,
+            printText: printLabel(line.print),
+            printName: line.print?.name ?? null,
+            printNumber: line.print?.number ?? null,
             printFee: line.printFee,
             lineTotal: line.lineTotal,
           };
@@ -151,10 +171,15 @@ export async function insertOrder(
     select: { id: true, orderNumber: true },
   });
 
-  // One conditional update per variant; throws (and rolls back) if any is short.
+  // One conditional update per variant; throws (and rolls back) if any is short. Lines of one
+  // size with different prints share that size's stock, so they are reserved together.
+  const perVariant = new Map<string, number>();
+  for (const line of priced.lines) {
+    perVariant.set(line.variantId, (perVariant.get(line.variantId) ?? 0) + line.qty);
+  }
   await reserveStock(tx, {
     orderId: order.id,
-    lines: priced.lines.map((l) => ({ variantId: l.variantId, qty: l.qty })),
+    lines: [...perVariant].map(([variantId, qty]) => ({ variantId, qty })),
     actor,
     expiresAt: null,
   });

@@ -21,6 +21,7 @@ import { normaliseOrderNumber, type OrderLinkCodec } from '../orders/identifiers
 import { changeOrderStatus, changePaymentStatus } from '../orders/status-service.js';
 import { getDeliverySettings, getPricingSettings, getSetting } from '../settings/service.js';
 import { returnWindowOpen } from './view.js';
+import type { PrintRequest } from '../../domain/printing.js';
 import { loadLiveOffers } from '../offers/live.js';
 
 export const PAGE_SIZE = 25;
@@ -36,6 +37,14 @@ export const orderErrors = {
     new AppError(422, 'REFUND_TOO_LARGE', 'The refund is more than what is left to refund', {
       remaining,
     }),
+  printedNotReturnable: () =>
+    new AppError(
+      409,
+      'PRINTED_NOT_RETURNABLE',
+      'Printed jerseys can only be returned when they are faulty. Mark the return as faulty and say what is wrong in the note.',
+    ),
+  faultyNoteRequired: () =>
+    new AppError(422, 'FAULTY_NOTE_REQUIRED', 'Say what is wrong with the printed items'),
   blocked: () =>
     new AppError(
       422,
@@ -125,6 +134,8 @@ export interface StatusChange {
   to: OrderStatus;
   note?: string | undefined;
   cancelReason?: string | undefined;
+  /** Printed items being returned are faulty (A-105). */
+  faulty?: boolean | undefined;
 }
 
 /** One status change by staff, in its own transaction. */
@@ -145,6 +156,17 @@ export async function changeStatusAsStaff(
       select: { status: true, deliveredAt: true },
     });
     if (!current) throw new AppError(404, 'NOT_FOUND', 'Order not found');
+    // A customer return of printed jerseys is accepted only when they are faulty (A-105). A
+    // parcel that comes back undelivered (FAILED -> RETURNED) is not a customer return.
+    let note = change.note?.trim() ?? '';
+    if (current.status === 'DELIVERED' && change.to === 'RETURNED') {
+      const printed = await tx.orderItem.count({ where: { orderId, printText: { not: null } } });
+      if (printed > 0) {
+        if (!change.faulty) throw orderErrors.printedNotReturnable();
+        if (!note) throw orderErrors.faultyNoteRequired();
+        note = `Faulty printed items: ${note}`;
+      }
+    }
     const windowOpen =
       current.status === 'DELIVERED' && change.to === 'RETURNED'
         ? returnWindowOpen(
@@ -157,7 +179,7 @@ export async function changeStatusAsStaff(
       orderId,
       to: change.to,
       actor,
-      ...(change.note?.trim() ? { note: change.note.trim() } : {}),
+      ...(note ? { note } : {}),
       ...(change.cancelReason?.trim() ? { cancelReason: change.cancelReason.trim() } : {}),
       ...(windowOpen === undefined ? {} : { returnWindowOpen: windowOpen }),
       ...(requestId ? { requestId } : {}),
@@ -395,7 +417,10 @@ export async function recordRefund(
 /** Prices a manual order without creating it (same calculation as createManualOrder). */
 export async function quoteManualOrder(
   prisma: PrismaClient,
-  input: { upazilaId: number; items: { variantId: string; qty: number }[] },
+  input: {
+    upazilaId: number;
+    items: { variantId: string; qty: number; print?: PrintRequest | null | undefined }[];
+  },
   now: Date,
 ) {
   const upazila = await prisma.upazila.findUnique({ where: { id: input.upazilaId } });
@@ -451,6 +476,13 @@ export async function searchVariantsForOrder(prisma: PrismaClient, q: string) {
     colour: v.colour,
     price: v.price ?? v.product.salePrice ?? v.product.originalPrice,
     stockQty: v.stockQty,
+    printing: v.product.printEnabled
+      ? {
+          price: v.product.printPrice,
+          nameMaxLength: v.product.printNameMax,
+          numberMax: v.product.printNumberMax,
+        }
+      : null,
   }));
 }
 
@@ -463,7 +495,7 @@ export interface ManualOrderInput {
   upazilaId: number;
   addressLine: string;
   deliveryInstructions?: string | undefined;
-  items: { variantId: string; qty: number }[];
+  items: { variantId: string; qty: number; print?: PrintRequest | null | undefined }[];
   expectedTotal: number;
 }
 

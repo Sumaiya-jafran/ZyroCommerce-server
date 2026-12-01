@@ -26,7 +26,7 @@ export interface LiveOffer {
 }
 
 export interface OfferLine {
-  /** Unique per line (the variant id). */
+  /** Unique per line (the variant id, plus the print when there is one). */
   key: string;
   productId: string;
   unitPrice: number;

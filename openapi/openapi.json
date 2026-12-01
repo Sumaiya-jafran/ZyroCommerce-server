@@ -728,6 +728,35 @@
                               "null"
                             ]
                           },
+                          "printText": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "printName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "printNumber": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "printFee": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
                           "lineTotal": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -746,6 +775,10 @@
                           "originalUnitPrice",
                           "discount",
                           "offerTitle",
+                          "printText",
+                          "printName",
+                          "printNumber",
+                          "printFee",
                           "lineTotal"
                         ],
                         "additionalProperties": false
@@ -1982,6 +2015,24 @@
                         }
                       ]
                     },
+                    "printEnabled": {
+                      "type": "boolean"
+                    },
+                    "printPrice": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "printNameMax": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "printNumberMax": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
                     "seoTitle": {
                       "type": [
                         "string",
@@ -2159,6 +2210,10 @@
                     "sizeChart",
                     "originalPrice",
                     "salePrice",
+                    "printEnabled",
+                    "printPrice",
+                    "printNameMax",
+                    "printNumberMax",
                     "seoTitle",
                     "seoDescription",
                     "publishedAt",
@@ -2378,6 +2433,24 @@
                         }
                       ]
                     },
+                    "printEnabled": {
+                      "type": "boolean"
+                    },
+                    "printPrice": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "printNameMax": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "printNumberMax": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
                     "seoTitle": {
                       "type": [
                         "string",
@@ -2555,6 +2628,10 @@
                     "sizeChart",
                     "originalPrice",
                     "salePrice",
+                    "printEnabled",
+                    "printPrice",
+                    "printNameMax",
+                    "printNumberMax",
                     "seoTitle",
                     "seoDescription",
                     "publishedAt",
@@ -2983,6 +3060,24 @@
                         }
                       ]
                     },
+                    "printEnabled": {
+                      "type": "boolean"
+                    },
+                    "printPrice": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "printNameMax": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "printNumberMax": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
                     "seoTitle": {
                       "type": [
                         "string",
@@ -3160,6 +3255,10 @@
                     "sizeChart",
                     "originalPrice",
                     "salePrice",
+                    "printEnabled",
+                    "printPrice",
+                    "printNameMax",
+                    "printNumberMax",
                     "seoTitle",
                     "seoDescription",
                     "publishedAt",
@@ -3281,6 +3380,24 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "printEnabled": {
+                    "type": "boolean"
+                  },
+                  "printPrice": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100000000
+                  },
+                  "printNameMax": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20
+                  },
+                  "printNumberMax": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 99
                   },
                   "seoTitle": {
                     "anyOf": [
@@ -3495,6 +3612,24 @@
                         }
                       ]
                     },
+                    "printEnabled": {
+                      "type": "boolean"
+                    },
+                    "printPrice": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "printNameMax": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "printNumberMax": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
                     "seoTitle": {
                       "type": [
                         "string",
@@ -3672,6 +3807,10 @@
                     "sizeChart",
                     "originalPrice",
                     "salePrice",
+                    "printEnabled",
+                    "printPrice",
+                    "printNameMax",
+                    "printNumberMax",
                     "seoTitle",
                     "seoDescription",
                     "publishedAt",
@@ -3890,6 +4029,24 @@
                         }
                       ]
                     },
+                    "printEnabled": {
+                      "type": "boolean"
+                    },
+                    "printPrice": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "printNameMax": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "printNumberMax": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
                     "seoTitle": {
                       "type": [
                         "string",
@@ -4067,6 +4224,10 @@
                     "sizeChart",
                     "originalPrice",
                     "salePrice",
+                    "printEnabled",
+                    "printPrice",
+                    "printNameMax",
+                    "printNumberMax",
                     "seoTitle",
                     "seoDescription",
                     "publishedAt",
@@ -4200,6 +4361,24 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "printEnabled": {
+                    "type": "boolean"
+                  },
+                  "printPrice": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100000000
+                  },
+                  "printNameMax": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20
+                  },
+                  "printNumberMax": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 99
                   },
                   "seoTitle": {
                     "anyOf": [
@@ -4408,6 +4587,24 @@
                         }
                       ]
                     },
+                    "printEnabled": {
+                      "type": "boolean"
+                    },
+                    "printPrice": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "printNameMax": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "printNumberMax": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
                     "seoTitle": {
                       "type": [
                         "string",
@@ -4585,6 +4782,10 @@
                     "sizeChart",
                     "originalPrice",
                     "salePrice",
+                    "printEnabled",
+                    "printPrice",
+                    "printNameMax",
+                    "printNumberMax",
                     "seoTitle",
                     "seoDescription",
                     "publishedAt",
@@ -4806,6 +5007,24 @@
                         }
                       ]
                     },
+                    "printEnabled": {
+                      "type": "boolean"
+                    },
+                    "printPrice": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "printNameMax": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "printNumberMax": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
                     "seoTitle": {
                       "type": [
                         "string",
@@ -4983,6 +5202,10 @@
                     "sizeChart",
                     "originalPrice",
                     "salePrice",
+                    "printEnabled",
+                    "printPrice",
+                    "printNameMax",
+                    "printNumberMax",
                     "seoTitle",
                     "seoDescription",
                     "publishedAt",
@@ -5229,6 +5452,24 @@
                         }
                       ]
                     },
+                    "printEnabled": {
+                      "type": "boolean"
+                    },
+                    "printPrice": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "printNameMax": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "printNumberMax": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
                     "seoTitle": {
                       "type": [
                         "string",
@@ -5406,6 +5647,10 @@
                     "sizeChart",
                     "originalPrice",
                     "salePrice",
+                    "printEnabled",
+                    "printPrice",
+                    "printNameMax",
+                    "printNumberMax",
                     "seoTitle",
                     "seoDescription",
                     "publishedAt",
@@ -5659,6 +5904,24 @@
                         }
                       ]
                     },
+                    "printEnabled": {
+                      "type": "boolean"
+                    },
+                    "printPrice": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "printNameMax": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "printNumberMax": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
                     "seoTitle": {
                       "type": [
                         "string",
@@ -5836,6 +6099,10 @@
                     "sizeChart",
                     "originalPrice",
                     "salePrice",
+                    "printEnabled",
+                    "printPrice",
+                    "printNameMax",
+                    "printNumberMax",
                     "seoTitle",
                     "seoDescription",
                     "publishedAt",
@@ -6081,6 +6348,24 @@
                         }
                       ]
                     },
+                    "printEnabled": {
+                      "type": "boolean"
+                    },
+                    "printPrice": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "printNameMax": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "printNumberMax": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
                     "seoTitle": {
                       "type": [
                         "string",
@@ -6258,6 +6543,10 @@
                     "sizeChart",
                     "originalPrice",
                     "salePrice",
+                    "printEnabled",
+                    "printPrice",
+                    "printNameMax",
+                    "printNumberMax",
                     "seoTitle",
                     "seoDescription",
                     "publishedAt",
@@ -7535,6 +7824,24 @@
                         }
                       ]
                     },
+                    "printEnabled": {
+                      "type": "boolean"
+                    },
+                    "printPrice": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "printNameMax": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "printNumberMax": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
                     "seoTitle": {
                       "type": [
                         "string",
@@ -7712,6 +8019,10 @@
                     "sizeChart",
                     "originalPrice",
                     "salePrice",
+                    "printEnabled",
+                    "printPrice",
+                    "printNameMax",
+                    "printNumberMax",
                     "seoTitle",
                     "seoDescription",
                     "publishedAt",
@@ -13729,6 +14040,9 @@
                     "returnWindowOpen": {
                       "type": "boolean"
                     },
+                    "hasPrintedItems": {
+                      "type": "boolean"
+                    },
                     "customerId": {
                       "type": "string",
                       "format": "uuid",
@@ -13852,6 +14166,35 @@
                               "null"
                             ]
                           },
+                          "printText": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "printName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "printNumber": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "printFee": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
                           "lineTotal": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -13870,6 +14213,10 @@
                           "originalUnitPrice",
                           "discount",
                           "offerTitle",
+                          "printText",
+                          "printName",
+                          "printNumber",
+                          "printFee",
                           "lineTotal"
                         ],
                         "additionalProperties": false
@@ -14183,6 +14530,7 @@
                     "paymentMethod",
                     "nextStatuses",
                     "returnWindowOpen",
+                    "hasPrintedItems",
                     "customerId",
                     "contactVisible",
                     "customer",
@@ -14330,6 +14678,9 @@
                     "returnWindowOpen": {
                       "type": "boolean"
                     },
+                    "hasPrintedItems": {
+                      "type": "boolean"
+                    },
                     "customerId": {
                       "type": "string",
                       "format": "uuid",
@@ -14453,6 +14804,35 @@
                               "null"
                             ]
                           },
+                          "printText": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "printName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "printNumber": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "printFee": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
                           "lineTotal": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -14471,6 +14851,10 @@
                           "originalUnitPrice",
                           "discount",
                           "offerTitle",
+                          "printText",
+                          "printName",
+                          "printNumber",
+                          "printFee",
                           "lineTotal"
                         ],
                         "additionalProperties": false
@@ -14784,6 +15168,7 @@
                     "paymentMethod",
                     "nextStatuses",
                     "returnWindowOpen",
+                    "hasPrintedItems",
                     "customerId",
                     "contactVisible",
                     "customer",
@@ -14933,6 +15318,9 @@
                     "returnWindowOpen": {
                       "type": "boolean"
                     },
+                    "hasPrintedItems": {
+                      "type": "boolean"
+                    },
                     "customerId": {
                       "type": "string",
                       "format": "uuid",
@@ -15056,6 +15444,35 @@
                               "null"
                             ]
                           },
+                          "printText": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "printName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "printNumber": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "printFee": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
                           "lineTotal": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -15074,6 +15491,10 @@
                           "originalUnitPrice",
                           "discount",
                           "offerTitle",
+                          "printText",
+                          "printName",
+                          "printNumber",
+                          "printFee",
                           "lineTotal"
                         ],
                         "additionalProperties": false
@@ -15387,6 +15808,7 @@
                     "paymentMethod",
                     "nextStatuses",
                     "returnWindowOpen",
+                    "hasPrintedItems",
                     "customerId",
                     "contactVisible",
                     "customer",
@@ -15567,6 +15989,9 @@
                     "returnWindowOpen": {
                       "type": "boolean"
                     },
+                    "hasPrintedItems": {
+                      "type": "boolean"
+                    },
                     "customerId": {
                       "type": "string",
                       "format": "uuid",
@@ -15690,6 +16115,35 @@
                               "null"
                             ]
                           },
+                          "printText": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "printName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "printNumber": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "printFee": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
                           "lineTotal": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -15708,6 +16162,10 @@
                           "originalUnitPrice",
                           "discount",
                           "offerTitle",
+                          "printText",
+                          "printName",
+                          "printNumber",
+                          "printFee",
                           "lineTotal"
                         ],
                         "additionalProperties": false
@@ -16021,6 +16479,7 @@
                     "paymentMethod",
                     "nextStatuses",
                     "returnWindowOpen",
+                    "hasPrintedItems",
                     "customerId",
                     "contactVisible",
                     "customer",
@@ -16395,6 +16854,9 @@
                     "returnWindowOpen": {
                       "type": "boolean"
                     },
+                    "hasPrintedItems": {
+                      "type": "boolean"
+                    },
                     "customerId": {
                       "type": "string",
                       "format": "uuid",
@@ -16518,6 +16980,35 @@
                               "null"
                             ]
                           },
+                          "printText": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "printName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "printNumber": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "printFee": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
                           "lineTotal": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -16536,6 +17027,10 @@
                           "originalUnitPrice",
                           "discount",
                           "offerTitle",
+                          "printText",
+                          "printName",
+                          "printNumber",
+                          "printFee",
                           "lineTotal"
                         ],
                         "additionalProperties": false
@@ -16849,6 +17344,7 @@
                     "paymentMethod",
                     "nextStatuses",
                     "returnWindowOpen",
+                    "hasPrintedItems",
                     "customerId",
                     "contactVisible",
                     "customer",
@@ -16930,6 +17426,9 @@
                   "cancelReason": {
                     "type": "string",
                     "maxLength": 300
+                  },
+                  "faulty": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -17058,6 +17557,9 @@
                   "cancelReason": {
                     "type": "string",
                     "maxLength": 300
+                  },
+                  "faulty": {
+                    "type": "boolean"
                   },
                   "orderIds": {
                     "minItems": 1,
@@ -17211,12 +17713,49 @@
                           "type": "integer",
                           "minimum": 1,
                           "maximum": 100
+                        },
+                        "print": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "maxLength": 40
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "number": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 99
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
                         "variantId",
                         "qty"
-                      ]
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "expectedTotal": {
@@ -17339,12 +17878,49 @@
                           "type": "integer",
                           "minimum": 1,
                           "maximum": 100
+                        },
+                        "print": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "maxLength": 40
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "number": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 99
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
                         "variantId",
                         "qty"
-                      ]
+                      ],
+                      "additionalProperties": false
                     }
                   }
                 },
@@ -17410,6 +17986,39 @@
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
+                          },
+                          "printing": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "price": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "nameMaxLength": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "numberMax": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "price",
+                                  "nameMaxLength",
+                                  "numberMax"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -17419,7 +18028,8 @@
                           "size",
                           "colour",
                           "price",
-                          "stockQty"
+                          "stockQty",
+                          "printing"
                         ],
                         "additionalProperties": false
                       }
@@ -20705,6 +21315,11 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "lineId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
                           "variantId": {
                             "type": "string",
                             "format": "uuid",
@@ -20761,6 +21376,51 @@
                             "maximum": 9007199254740991
                           },
                           "discount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "print": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "number": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "number"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "printUnitPrice": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "printFee": {
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
@@ -20901,7 +21561,8 @@
                                 "enum": [
                                   "UNAVAILABLE",
                                   "OUT_OF_STOCK",
-                                  "NOT_ENOUGH_STOCK"
+                                  "NOT_ENOUGH_STOCK",
+                                  "PRINT_UNAVAILABLE"
                                 ]
                               },
                               {
@@ -20911,6 +21572,7 @@
                           }
                         },
                         "required": [
+                          "lineId",
                           "variantId",
                           "productName",
                           "productSlug",
@@ -20921,6 +21583,9 @@
                           "unitPrice",
                           "originalUnitPrice",
                           "discount",
+                          "print",
+                          "printUnitPrice",
+                          "printFee",
                           "lineTotal",
                           "offer",
                           "stockStatus",
@@ -21169,6 +21834,11 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "lineId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
                           "variantId": {
                             "type": "string",
                             "format": "uuid",
@@ -21225,6 +21895,51 @@
                             "maximum": 9007199254740991
                           },
                           "discount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "print": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "number": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "number"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "printUnitPrice": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "printFee": {
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
@@ -21365,7 +22080,8 @@
                                 "enum": [
                                   "UNAVAILABLE",
                                   "OUT_OF_STOCK",
-                                  "NOT_ENOUGH_STOCK"
+                                  "NOT_ENOUGH_STOCK",
+                                  "PRINT_UNAVAILABLE"
                                 ]
                               },
                               {
@@ -21375,6 +22091,7 @@
                           }
                         },
                         "required": [
+                          "lineId",
                           "variantId",
                           "productName",
                           "productSlug",
@@ -21385,6 +22102,9 @@
                           "unitPrice",
                           "originalUnitPrice",
                           "discount",
+                          "print",
+                          "printUnitPrice",
+                          "printFee",
                           "lineTotal",
                           "offer",
                           "stockStatus",
@@ -21620,6 +22340,11 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "lineId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
                           "variantId": {
                             "type": "string",
                             "format": "uuid",
@@ -21676,6 +22401,51 @@
                             "maximum": 9007199254740991
                           },
                           "discount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "print": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "number": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "number"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "printUnitPrice": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "printFee": {
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
@@ -21816,7 +22586,8 @@
                                 "enum": [
                                   "UNAVAILABLE",
                                   "OUT_OF_STOCK",
-                                  "NOT_ENOUGH_STOCK"
+                                  "NOT_ENOUGH_STOCK",
+                                  "PRINT_UNAVAILABLE"
                                 ]
                               },
                               {
@@ -21826,6 +22597,7 @@
                           }
                         },
                         "required": [
+                          "lineId",
                           "variantId",
                           "productName",
                           "productSlug",
@@ -21836,6 +22608,9 @@
                           "unitPrice",
                           "originalUnitPrice",
                           "discount",
+                          "print",
+                          "printUnitPrice",
+                          "printFee",
                           "lineTotal",
                           "offer",
                           "stockStatus",
@@ -22073,7 +22848,7 @@
     },
     "/cart/items": {
       "post": {
-        "summary": "Adds a quantity of one size and colour to the cart. Creates a guest cart if needed.",
+        "summary": "Adds a quantity of one size and colour to the cart, optionally with a name and number to print. Creates a guest cart if needed.",
         "tags": [
           "cart"
         ],
@@ -22093,6 +22868,11 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "lineId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
                           "variantId": {
                             "type": "string",
                             "format": "uuid",
@@ -22149,6 +22929,51 @@
                             "maximum": 9007199254740991
                           },
                           "discount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "print": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "number": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "number"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "printUnitPrice": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "printFee": {
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
@@ -22289,7 +23114,8 @@
                                 "enum": [
                                   "UNAVAILABLE",
                                   "OUT_OF_STOCK",
-                                  "NOT_ENOUGH_STOCK"
+                                  "NOT_ENOUGH_STOCK",
+                                  "PRINT_UNAVAILABLE"
                                 ]
                               },
                               {
@@ -22299,6 +23125,7 @@
                           }
                         },
                         "required": [
+                          "lineId",
                           "variantId",
                           "productName",
                           "productSlug",
@@ -22309,6 +23136,9 @@
                           "unitPrice",
                           "originalUnitPrice",
                           "discount",
+                          "print",
+                          "printUnitPrice",
+                          "printFee",
                           "lineTotal",
                           "offer",
                           "stockStatus",
@@ -22538,6 +23368,42 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 100
+                  },
+                  "print": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 40
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "number": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 99
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -22553,7 +23419,7 @@
     },
     "/cart/items/{variantId}": {
       "delete": {
-        "summary": "Removes a line from the cart.",
+        "summary": "Removes the plain (unprinted) line of a size. Prefer /cart/lines/{lineId}.",
         "tags": [
           "cart"
         ],
@@ -22573,6 +23439,11 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "lineId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
                           "variantId": {
                             "type": "string",
                             "format": "uuid",
@@ -22629,6 +23500,51 @@
                             "maximum": 9007199254740991
                           },
                           "discount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "print": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "number": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "number"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "printUnitPrice": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "printFee": {
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
@@ -22769,7 +23685,8 @@
                                 "enum": [
                                   "UNAVAILABLE",
                                   "OUT_OF_STOCK",
-                                  "NOT_ENOUGH_STOCK"
+                                  "NOT_ENOUGH_STOCK",
+                                  "PRINT_UNAVAILABLE"
                                 ]
                               },
                               {
@@ -22779,6 +23696,7 @@
                           }
                         },
                         "required": [
+                          "lineId",
                           "variantId",
                           "productName",
                           "productSlug",
@@ -22789,6 +23707,9 @@
                           "unitPrice",
                           "originalUnitPrice",
                           "discount",
+                          "print",
+                          "printUnitPrice",
+                          "printFee",
                           "lineTotal",
                           "offer",
                           "stockStatus",
@@ -23016,7 +23937,7 @@
         ]
       },
       "put": {
-        "summary": "Sets the quantity of a cart line.",
+        "summary": "Sets the quantity of the plain (unprinted) line of a size. Prefer /cart/lines/{lineId}.",
         "tags": [
           "cart"
         ],
@@ -23036,6 +23957,11 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "lineId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
                           "variantId": {
                             "type": "string",
                             "format": "uuid",
@@ -23092,6 +24018,51 @@
                             "maximum": 9007199254740991
                           },
                           "discount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "print": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "number": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "number"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "printUnitPrice": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "printFee": {
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
@@ -23232,7 +24203,8 @@
                                 "enum": [
                                   "UNAVAILABLE",
                                   "OUT_OF_STOCK",
-                                  "NOT_ENOUGH_STOCK"
+                                  "NOT_ENOUGH_STOCK",
+                                  "PRINT_UNAVAILABLE"
                                 ]
                               },
                               {
@@ -23242,6 +24214,7 @@
                           }
                         },
                         "required": [
+                          "lineId",
                           "variantId",
                           "productName",
                           "productSlug",
@@ -23252,6 +24225,9 @@
                           "unitPrice",
                           "originalUnitPrice",
                           "discount",
+                          "print",
+                          "printUnitPrice",
+                          "printFee",
                           "lineTotal",
                           "offer",
                           "stockStatus",
@@ -23468,6 +24444,1065 @@
         "parameters": [
           {
             "name": "variantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "qty": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  }
+                },
+                "required": [
+                  "qty"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cart/lines/{lineId}": {
+      "delete": {
+        "summary": "Removes one cart line.",
+        "tags": [
+          "cart"
+        ],
+        "x-access": {
+          "kind": "optionalCustomer"
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "lineId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "variantId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "productName": {
+                            "type": "string"
+                          },
+                          "productSlug": {
+                            "type": "string"
+                          },
+                          "size": {
+                            "type": "string"
+                          },
+                          "colour": {
+                            "type": "string"
+                          },
+                          "image": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "url": {
+                                    "type": "string"
+                                  },
+                                  "altText": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "url",
+                                  "altText"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "qty": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "unitPrice": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "originalUnitPrice": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "discount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "print": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "number": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "number"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "printUnitPrice": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "printFee": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "lineTotal": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "offer": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "slug": {
+                                    "type": "string"
+                                  },
+                                  "title": {
+                                    "type": "string"
+                                  },
+                                  "type": {
+                                    "type": "string",
+                                    "enum": [
+                                      "PERCENT_OFF",
+                                      "BOGO",
+                                      "BUNDLE"
+                                    ]
+                                  },
+                                  "percentOff": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "buyQty": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "getQty": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "getPercentOff": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "bundleSize": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "bundlePrice": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "endsAt": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  }
+                                },
+                                "required": [
+                                  "slug",
+                                  "title",
+                                  "type",
+                                  "percentOff",
+                                  "buyQty",
+                                  "getQty",
+                                  "getPercentOff",
+                                  "bundleSize",
+                                  "bundlePrice",
+                                  "endsAt"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "stockStatus": {
+                            "type": "string",
+                            "enum": [
+                              "IN_STOCK",
+                              "LOW_STOCK",
+                              "OUT_OF_STOCK"
+                            ]
+                          },
+                          "issue": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "UNAVAILABLE",
+                                  "OUT_OF_STOCK",
+                                  "NOT_ENOUGH_STOCK",
+                                  "PRINT_UNAVAILABLE"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "lineId",
+                          "variantId",
+                          "productName",
+                          "productSlug",
+                          "size",
+                          "colour",
+                          "image",
+                          "qty",
+                          "unitPrice",
+                          "originalUnitPrice",
+                          "discount",
+                          "print",
+                          "printUnitPrice",
+                          "printFee",
+                          "lineTotal",
+                          "offer",
+                          "stockStatus",
+                          "issue"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "itemCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "subtotal": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "discountTotal": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "offers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "offerId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "slug": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "discount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "offerId",
+                          "slug",
+                          "title",
+                          "discount"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "coupon": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string"
+                            },
+                            "discount": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "problem": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "NOT_VALID",
+                                    "NOT_STARTED",
+                                    "EXPIRED",
+                                    "USED_UP",
+                                    "ALREADY_USED",
+                                    "MIN_ORDER"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "message": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "shortBy": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "discount",
+                            "problem",
+                            "message",
+                            "shortBy"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "deliveryFee": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "total": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "freeDeliveryThreshold": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "limits": {
+                      "type": "object",
+                      "properties": {
+                        "maxQtyPerVariant": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "maxItemsPerOrder": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "maxQtyPerVariant",
+                        "maxItemsPerOrder"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "canCheckout": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "lines",
+                    "itemCount",
+                    "subtotal",
+                    "discountTotal",
+                    "offers",
+                    "coupon",
+                    "deliveryFee",
+                    "total",
+                    "freeDeliveryThreshold",
+                    "limits",
+                    "canCheckout"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "customerSession": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "lineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ]
+      },
+      "put": {
+        "summary": "Sets the quantity of one cart line (a size, with or without a print).",
+        "tags": [
+          "cart"
+        ],
+        "x-access": {
+          "kind": "optionalCustomer"
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "lineId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "variantId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "productName": {
+                            "type": "string"
+                          },
+                          "productSlug": {
+                            "type": "string"
+                          },
+                          "size": {
+                            "type": "string"
+                          },
+                          "colour": {
+                            "type": "string"
+                          },
+                          "image": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "url": {
+                                    "type": "string"
+                                  },
+                                  "altText": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "url",
+                                  "altText"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "qty": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "unitPrice": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "originalUnitPrice": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "discount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "print": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "number": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "number"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "printUnitPrice": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "printFee": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "lineTotal": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "offer": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "slug": {
+                                    "type": "string"
+                                  },
+                                  "title": {
+                                    "type": "string"
+                                  },
+                                  "type": {
+                                    "type": "string",
+                                    "enum": [
+                                      "PERCENT_OFF",
+                                      "BOGO",
+                                      "BUNDLE"
+                                    ]
+                                  },
+                                  "percentOff": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "buyQty": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "getQty": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "getPercentOff": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "bundleSize": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "bundlePrice": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "endsAt": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  }
+                                },
+                                "required": [
+                                  "slug",
+                                  "title",
+                                  "type",
+                                  "percentOff",
+                                  "buyQty",
+                                  "getQty",
+                                  "getPercentOff",
+                                  "bundleSize",
+                                  "bundlePrice",
+                                  "endsAt"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "stockStatus": {
+                            "type": "string",
+                            "enum": [
+                              "IN_STOCK",
+                              "LOW_STOCK",
+                              "OUT_OF_STOCK"
+                            ]
+                          },
+                          "issue": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "UNAVAILABLE",
+                                  "OUT_OF_STOCK",
+                                  "NOT_ENOUGH_STOCK",
+                                  "PRINT_UNAVAILABLE"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "lineId",
+                          "variantId",
+                          "productName",
+                          "productSlug",
+                          "size",
+                          "colour",
+                          "image",
+                          "qty",
+                          "unitPrice",
+                          "originalUnitPrice",
+                          "discount",
+                          "print",
+                          "printUnitPrice",
+                          "printFee",
+                          "lineTotal",
+                          "offer",
+                          "stockStatus",
+                          "issue"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "itemCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "subtotal": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "discountTotal": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "offers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "offerId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "slug": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "discount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "offerId",
+                          "slug",
+                          "title",
+                          "discount"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "coupon": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string"
+                            },
+                            "discount": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "problem": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "NOT_VALID",
+                                    "NOT_STARTED",
+                                    "EXPIRED",
+                                    "USED_UP",
+                                    "ALREADY_USED",
+                                    "MIN_ORDER"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "message": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "shortBy": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "discount",
+                            "problem",
+                            "message",
+                            "shortBy"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "deliveryFee": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "total": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "freeDeliveryThreshold": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "limits": {
+                      "type": "object",
+                      "properties": {
+                        "maxQtyPerVariant": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "maxItemsPerOrder": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "maxQtyPerVariant",
+                        "maxItemsPerOrder"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "canCheckout": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "lines",
+                    "itemCount",
+                    "subtotal",
+                    "discountTotal",
+                    "offers",
+                    "coupon",
+                    "deliveryFee",
+                    "total",
+                    "freeDeliveryThreshold",
+                    "limits",
+                    "canCheckout"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "customerSession": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "lineId",
             "in": "path",
             "required": true,
             "schema": {
@@ -24584,6 +26619,39 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "printing": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "price": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "nameMaxLength": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "numberMax": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "price",
+                            "nameMaxLength",
+                            "numberMax"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -24604,7 +26672,8 @@
                     "price",
                     "originalPrice",
                     "inStock",
-                    "offer"
+                    "offer",
+                    "printing"
                   ],
                   "additionalProperties": false
                 }
@@ -26323,6 +28392,35 @@
                               "null"
                             ]
                           },
+                          "printText": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "printName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "printNumber": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "printFee": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
                           "lineTotal": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -26341,6 +28439,10 @@
                           "originalUnitPrice",
                           "discount",
                           "offerTitle",
+                          "printText",
+                          "printName",
+                          "printNumber",
+                          "printFee",
                           "lineTotal"
                         ],
                         "additionalProperties": false

@@ -101,9 +101,31 @@ describe('normaliseLines', () => {
         settings,
       ),
     ).toEqual([
-      { variantId: 'a', qty: 3 },
-      { variantId: 'b', qty: 1 },
+      { variantId: 'a', key: 'a', qty: 3 },
+      { variantId: 'b', key: 'b', qty: 1 },
     ]);
+  });
+
+  it('keeps printed lines apart but counts them toward one size limit', () => {
+    const lines = normaliseLines(
+      [
+        { variantId: 'a', key: 'a', qty: 2 },
+        { variantId: 'a', key: 'a#MESSI|10', qty: 2 },
+      ],
+      settings,
+    );
+    expect(lines).toHaveLength(2);
+    expect(
+      errorCode(() =>
+        normaliseLines(
+          [
+            { variantId: 'a', key: 'a', qty: 3 },
+            { variantId: 'a', key: 'a#MESSI|10', qty: 3 },
+          ],
+          settings,
+        ),
+      ),
+    ).toBe('QUANTITY_LIMIT_EXCEEDED');
   });
 
   it.each([0, -1, 1.5, Number.NaN])('rejects quantity %s', (qty) => {
@@ -238,5 +260,71 @@ describe('quote', () => {
     });
     expect(result.deliveryFee).toBe(0);
     expect(result.total).toBe(600000);
+  });
+});
+
+describe('quote with name and number printing (R2-3)', () => {
+  const print = { enabled: true, price: 30000, nameMaxLength: 12, numberMax: 99 };
+  const variants = new Map<string, PricingVariant>([
+    ['p', variant({ id: 'p' }, { print })],
+    ['plain', variant({ id: 'plain' })],
+  ]);
+  const base = { variants, districtId: CHATTOGRAM, deliveryRules: rules, settings };
+
+  it('adds the printing price per item and keeps printed lines apart', () => {
+    const result = quote({
+      ...base,
+      lines: [
+        { variantId: 'p', qty: 1 },
+        { variantId: 'p', qty: 2, print: { name: ' messi ', number: 10 } },
+        { variantId: 'p', qty: 1, print: { name: 'MESSI', number: 10 } },
+      ],
+    });
+    expect(result.lines.map((l) => [l.key, l.qty, l.printFee, l.lineTotal])).toEqual([
+      ['p', 1, 0, 150000],
+      ['p#MESSI|10', 3, 90000, 540000],
+    ]);
+    expect(result.lines[1]?.print).toEqual({ name: 'MESSI', number: 10 });
+    expect(result.subtotal).toBe(690000);
+    expect(result.total).toBe(702000);
+  });
+
+  it('never lets an offer discount the printing price', () => {
+    const result = quote({
+      ...base,
+      lines: [{ variantId: 'p', qty: 1, print: { number: 7 } }],
+      offers: [
+        {
+          id: 'o',
+          slug: 'half',
+          title: 'Half price',
+          rule: { type: 'PERCENT_OFF', percentOff: 50 },
+          productIds: ['P-p'],
+        },
+      ],
+    });
+    expect(result.lines[0]).toMatchObject({ discount: 75000, printFee: 30000, lineTotal: 105000 });
+  });
+
+  it('refuses printing on a product without it, and prints that break the limits', () => {
+    const code = (fn: () => unknown) => {
+      try {
+        fn();
+      } catch (error) {
+        return (error as { code?: string }).code;
+      }
+      return null;
+    };
+    expect(
+      code(() => quote({ ...base, lines: [{ variantId: 'plain', qty: 1, print: { number: 9 } }] })),
+    ).toBe('PRINT_NOT_OFFERED');
+    expect(
+      code(() =>
+        quote({ ...base, lines: [{ variantId: 'p', qty: 1, print: { name: 'ABCDEFGHIJKLM' } }] }),
+      ),
+    ).toBe('PRINT_NAME_TOO_LONG');
+    expect(
+      code(() => quote({ ...base, lines: [{ variantId: 'p', qty: 1, print: { number: 100 } }] })),
+    ).toBe('INVALID_PRINT_NUMBER');
   });
 });

@@ -12,6 +12,12 @@ import { slugify } from '../../lib/slug.js';
 import { writeAudit } from '../audit/service.js';
 import { DEFAULT_LOW_STOCK_THRESHOLD } from '../catalog/service.js';
 import { adjustStock } from '../inventory/service.js';
+import {
+  checkPrintSettings,
+  PRINT_NAME_DEFAULT_MAX,
+  PRINT_NUMBER_MAX_LIMIT,
+} from '../../domain/printing.js';
+import { printSettingsOf } from '../orders/create.js';
 
 export interface ProductFields {
   name: string;
@@ -24,6 +30,10 @@ export interface ProductFields {
   sizeChartId?: string | null | undefined;
   originalPrice: number;
   salePrice?: number | null | undefined;
+  printEnabled?: boolean | undefined;
+  printPrice?: number | undefined;
+  printNameMax?: number | undefined;
+  printNumberMax?: number | undefined;
   seoTitle?: string | null | undefined;
   seoDescription?: string | null | undefined;
 }
@@ -81,6 +91,10 @@ export function toAdminProduct(p: AdminProduct) {
     sizeChart: p.sizeChart,
     originalPrice: p.originalPrice,
     salePrice: p.salePrice,
+    printEnabled: p.printEnabled,
+    printPrice: p.printPrice,
+    printNameMax: p.printNameMax,
+    printNumberMax: p.printNumberMax,
     seoTitle: p.seoTitle,
     seoDescription: p.seoDescription,
     publishedAt: p.publishedAt?.toISOString() ?? null,
@@ -139,6 +153,34 @@ async function checkReferences(tx: Tx, fields: Partial<ProductFields>): Promise<
   }
 }
 
+const PRINT_FIELDS = ['printEnabled', 'printPrice', 'printNameMax', 'printNumberMax'] as const;
+
+function printAudit(p: {
+  printEnabled: boolean;
+  printPrice: number;
+  printNameMax: number;
+  printNumberMax: number;
+}) {
+  return {
+    printEnabled: p.printEnabled,
+    printPrice: p.printPrice,
+    printNameMax: p.printNameMax,
+    printNumberMax: p.printNumberMax,
+  };
+}
+
+/** Printing settings for a new product; anything left out takes the shop default (A-105). */
+function printFieldsOf(fields: ProductFields) {
+  const settings = {
+    printEnabled: fields.printEnabled ?? false,
+    printPrice: fields.printPrice ?? 0,
+    printNameMax: fields.printNameMax ?? PRINT_NAME_DEFAULT_MAX,
+    printNumberMax: fields.printNumberMax ?? PRINT_NUMBER_MAX_LIMIT,
+  };
+  checkPrintSettings(printSettingsOf(settings));
+  return settings;
+}
+
 function checkPrices(originalPrice: number, salePrice: number | null | undefined): void {
   if (salePrice !== null && salePrice !== undefined && salePrice > originalPrice) {
     throw catalogErrors.saleAboveOriginal();
@@ -187,6 +229,7 @@ export async function createProduct(
           sizeChartId: fields.sizeChartId ?? null,
           originalPrice: fields.originalPrice,
           salePrice: fields.salePrice ?? null,
+          ...printFieldsOf(fields),
           seoTitle: fields.seoTitle ?? null,
           seoDescription: fields.seoDescription ?? null,
           status: 'DRAFT',
@@ -201,6 +244,7 @@ export async function createProduct(
           name: product.name,
           originalPrice: product.originalPrice,
           salePrice: product.salePrice,
+          ...(product.printEnabled ? printAudit(product) : {}),
         },
         requestId: requestId ?? null,
       });
@@ -224,6 +268,14 @@ export async function updateProduct(
       const originalPrice = fields.originalPrice ?? before.originalPrice;
       const salePrice = fields.salePrice === undefined ? before.salePrice : fields.salePrice;
       checkPrices(originalPrice, salePrice);
+      checkPrintSettings(
+        printSettingsOf({
+          printEnabled: fields.printEnabled ?? before.printEnabled,
+          printPrice: fields.printPrice ?? before.printPrice,
+          printNameMax: fields.printNameMax ?? before.printNameMax,
+          printNumberMax: fields.printNumberMax ?? before.printNumberMax,
+        }),
+      );
       const data: Prisma.ProductUncheckedUpdateInput = {};
       for (const key of [
         'name',
@@ -236,6 +288,10 @@ export async function updateProduct(
         'sizeChartId',
         'originalPrice',
         'salePrice',
+        'printEnabled',
+        'printPrice',
+        'printNameMax',
+        'printNumberMax',
         'seoTitle',
         'seoDescription',
       ] as const) {
@@ -255,7 +311,24 @@ export async function updateProduct(
           requestId: requestId ?? null,
         });
       }
-      const changed = Object.keys(data).filter((k) => k !== 'originalPrice' && k !== 'salePrice');
+      // Printing settings change what customers pay, so they are audited with before and after.
+      if (PRINT_FIELDS.some((key) => after[key] !== before[key])) {
+        await writeAudit(tx, {
+          actor,
+          action: 'product.print.update',
+          entity: 'Product',
+          entityId: id,
+          before: printAudit(before),
+          after: printAudit(after),
+          requestId: requestId ?? null,
+        });
+      }
+      const changed = Object.keys(data).filter(
+        (k) =>
+          k !== 'originalPrice' &&
+          k !== 'salePrice' &&
+          !(PRINT_FIELDS as readonly string[]).includes(k),
+      );
       if (changed.length > 0) {
         await writeAudit(tx, {
           actor,
@@ -347,6 +420,10 @@ export async function duplicateProduct(
         sizeChartId: source.sizeChartId,
         originalPrice: source.originalPrice,
         salePrice: source.salePrice,
+        printEnabled: source.printEnabled,
+        printPrice: source.printPrice,
+        printNameMax: source.printNameMax,
+        printNumberMax: source.printNumberMax,
         seoTitle: source.seoTitle,
         seoDescription: source.seoDescription,
         status: 'DRAFT',

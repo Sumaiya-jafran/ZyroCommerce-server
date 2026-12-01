@@ -11,6 +11,7 @@ import { RATE_RULES } from '../auth/policy.js';
 import type { AuthServices } from '../auth/services.js';
 import { OfferSummarySchema } from '../offers/live.js';
 import { COUPON_CODE_PATTERN } from '../coupons/rules.js';
+import { PRINT_NUMBER_MAX_LIMIT } from '../../domain/printing.js';
 import {
   addItem,
   applyCoupon,
@@ -25,9 +26,27 @@ import {
 
 const StockStatus = z.enum(['IN_STOCK', 'LOW_STOCK', 'OUT_OF_STOCK']);
 
+/** A name and/or number printed on a jersey (R2-3). */
+export const PrintSchema = z.object({
+  name: z.string().nullable(),
+  number: z.number().int().nullable(),
+});
+
+/**
+ * What a shopper or staff member asks to print. The product's own limits (longest name, highest
+ * number) are checked by the server after this; these are only the outer bounds.
+ */
+export const PrintRequestSchema = z
+  .object({
+    name: z.string().max(40).nullable().optional(),
+    number: z.number().int().min(0).max(PRINT_NUMBER_MAX_LIMIT).nullable().optional(),
+  })
+  .strict();
+
 export const CartSchema = z.object({
   lines: z.array(
     z.object({
+      lineId: z.uuid(),
       variantId: z.uuid(),
       productName: z.string(),
       productSlug: z.string(),
@@ -38,10 +57,15 @@ export const CartSchema = z.object({
       unitPrice: z.number().int(),
       originalUnitPrice: z.number().int(),
       discount: z.number().int(),
+      print: PrintSchema.nullable(),
+      printUnitPrice: z.number().int(),
+      printFee: z.number().int(),
       lineTotal: z.number().int(),
       offer: OfferSummarySchema.nullable(),
       stockStatus: StockStatus,
-      issue: z.enum(['UNAVAILABLE', 'OUT_OF_STOCK', 'NOT_ENOUGH_STOCK']).nullable(),
+      issue: z
+        .enum(['UNAVAILABLE', 'OUT_OF_STOCK', 'NOT_ENOUGH_STOCK', 'PRINT_UNAVAILABLE'])
+        .nullable(),
     }),
   ),
   itemCount: z.number().int(),
@@ -75,6 +99,7 @@ export const CartSchema = z.object({
 
 const Qty = z.number().int().min(1).max(100);
 const VariantParams = z.object({ variantId: z.uuid() });
+const LineParams = z.object({ lineId: z.uuid() });
 
 /** The cart owner for this request: the signed-in customer, else the guest cookie. */
 export function cartOwner(req: Request, auth: CustomerAuth | null, secure: boolean): CartOwner {
@@ -136,9 +161,11 @@ export function cartRouter(
       path: '/items',
       access: access.optionalCustomer,
       summary:
-        'Adds a quantity of one size and colour to the cart. Creates a guest cart if needed.',
+        'Adds a quantity of one size and colour to the cart, optionally with a name and number to print. Creates a guest cart if needed.',
       tags: ['cart'],
-      body: z.object({ variantId: z.uuid(), qty: Qty }).strict(),
+      body: z
+        .object({ variantId: z.uuid(), qty: Qty, print: PrintRequestSchema.nullable().optional() })
+        .strict(),
       response: CartSchema,
     },
     async ({ body }, { req, res, auth: customer }) => {
@@ -164,7 +191,8 @@ export function cartRouter(
       method: 'put',
       path: '/items/:variantId',
       access: access.optionalCustomer,
-      summary: 'Sets the quantity of a cart line.',
+      summary:
+        'Sets the quantity of the plain (unprinted) line of a size. Prefer /cart/lines/{lineId}.',
       tags: ['cart'],
       params: VariantParams,
       body: z.object({ qty: Qty }).strict(),
@@ -186,7 +214,7 @@ export function cartRouter(
       method: 'delete',
       path: '/items/:variantId',
       access: access.optionalCustomer,
-      summary: 'Removes a line from the cart.',
+      summary: 'Removes the plain (unprinted) line of a size. Prefer /cart/lines/{lineId}.',
       tags: ['cart'],
       params: VariantParams,
       response: CartSchema,
@@ -194,7 +222,50 @@ export function cartRouter(
     async ({ params }, { req, res, auth: customer }) => {
       await auth.limiter.hit(RATE_RULES.cartWritePerIp, clientIp(req));
       const { cartId } = await resolve(req, res, customer);
-      await removeItem(prisma, cartId, params.variantId);
+      await removeItem(prisma, cartId, { variantId: params.variantId });
+      return viewCart(prisma, cartId, auth.now());
+    },
+  );
+
+  defineRoute(
+    router,
+    registry,
+    mount,
+    {
+      method: 'put',
+      path: '/lines/:lineId',
+      access: access.optionalCustomer,
+      summary: 'Sets the quantity of one cart line (a size, with or without a print).',
+      tags: ['cart'],
+      params: LineParams,
+      body: z.object({ qty: Qty }).strict(),
+      response: CartSchema,
+    },
+    async ({ params, body }, { req, res, auth: customer }) => {
+      await auth.limiter.hit(RATE_RULES.cartWritePerIp, clientIp(req));
+      const { cartId } = await resolve(req, res, customer);
+      await setItemQty(prisma, cartId, { lineId: params.lineId, qty: body.qty }, auth.now());
+      return viewCart(prisma, cartId, auth.now());
+    },
+  );
+
+  defineRoute(
+    router,
+    registry,
+    mount,
+    {
+      method: 'delete',
+      path: '/lines/:lineId',
+      access: access.optionalCustomer,
+      summary: 'Removes one cart line.',
+      tags: ['cart'],
+      params: LineParams,
+      response: CartSchema,
+    },
+    async ({ params }, { req, res, auth: customer }) => {
+      await auth.limiter.hit(RATE_RULES.cartWritePerIp, clientIp(req));
+      const { cartId } = await resolve(req, res, customer);
+      await removeItem(prisma, cartId, { lineId: params.lineId });
       return viewCart(prisma, cartId, auth.now());
     },
   );

@@ -203,7 +203,7 @@ describe('status changes', () => {
     }
     await prisma.order.update({
       where: { id: late.id },
-      data: { deliveredAt: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000) },
+      data: { deliveredAt: new Date(t.clock.now().getTime() - 8 * 24 * 60 * 60 * 1000) },
     });
     expect(errorCode((await setStatus(b, late.id, 'RETURNED').expect(409)).body)).toBe(
       'RETURN_WINDOW_CLOSED',

@@ -264,7 +264,11 @@ export class CheckoutService {
           };
         }
         const priced: PriceQuote = quote({
-          lines: items.map((i) => ({ variantId: i.variantId, qty: i.qty })),
+          lines: items.map((i) => ({
+            variantId: i.variantId,
+            qty: i.qty,
+            print: i.printKey === '' ? null : { name: i.printName, number: i.printNumber },
+          })),
           variants,
           districtId: upazila.districtId,
           deliveryRules: delivery.rules,

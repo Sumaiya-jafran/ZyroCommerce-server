@@ -2,6 +2,7 @@ import type { Request } from 'express';
 import { Router } from 'express';
 import { z } from 'zod';
 
+import { PrintRequestSchema } from '../cart/routes.js';
 import { requestId } from '../../http/client-ip.js';
 import { defineRoute, type RouteRegistry } from '../../http/route.js';
 import type { PrismaClient } from '../../lib/prisma.js';
@@ -55,6 +56,8 @@ export const AdminOrderSchema = z.object({
   paymentMethod: z.enum(['COD', 'ONLINE']),
   nextStatuses: z.array(OrderStatus),
   returnWindowOpen: z.boolean(),
+  /** Printed items can only be returned when faulty (A-105). */
+  hasPrintedItems: z.boolean(),
   customerId: Id,
   /** False when this staff member may not see phone numbers and addresses. */
   contactVisible: z.boolean(),
@@ -83,6 +86,11 @@ export const AdminOrderSchema = z.object({
       originalUnitPrice: z.number().int(),
       discount: z.number().int(),
       offerTitle: z.string().nullable(),
+      /** Name and number printed on each item (R2-3), e.g. "MESSI 10". */
+      printText: z.string().nullable(),
+      printName: z.string().nullable(),
+      printNumber: z.number().int().nullable(),
+      printFee: z.number().int(),
       lineTotal: z.number().int(),
     }),
   ),
@@ -144,6 +152,8 @@ const StatusChangeBody = z.object({
   to: OrderStatus,
   note: Note,
   cancelReason: z.string().trim().max(300).optional(),
+  /** DELIVERED -> RETURNED with printed items: staff confirm the items are faulty (A-105). */
+  faulty: z.boolean().optional(),
 });
 
 export function adminOrdersRouter(
@@ -224,6 +234,13 @@ export function adminOrdersRouter(
             colour: z.string(),
             price: z.number().int(),
             stockQty: z.number().int(),
+            printing: z
+              .object({
+                price: z.number().int(),
+                nameMaxLength: z.number().int(),
+                numberMax: z.number().int(),
+              })
+              .nullable(),
           }),
         ),
       }),
@@ -256,7 +273,15 @@ export function adminOrdersRouter(
           addressLine: z.string().trim().min(5).max(300),
           deliveryInstructions: z.string().trim().max(300).optional(),
           items: z
-            .array(z.object({ variantId: Id, qty: z.number().int().min(1).max(100) }))
+            .array(
+              z
+                .object({
+                  variantId: Id,
+                  qty: z.number().int().min(1).max(100),
+                  print: PrintRequestSchema.nullable().optional(),
+                })
+                .strict(),
+            )
             .min(1)
             .max(50),
           expectedTotal: z.number().int().min(0),
@@ -288,7 +313,15 @@ export function adminOrdersRouter(
         .object({
           upazilaId: z.number().int().positive(),
           items: z
-            .array(z.object({ variantId: Id, qty: z.number().int().min(1).max(100) }))
+            .array(
+              z
+                .object({
+                  variantId: Id,
+                  qty: z.number().int().min(1).max(100),
+                  print: PrintRequestSchema.nullable().optional(),
+                })
+                .strict(),
+            )
             .min(1)
             .max(50),
         })

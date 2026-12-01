@@ -60,7 +60,14 @@ export interface ConfirmationOrder {
   couponCode: string | null;
   couponDiscount: number;
   total: number;
-  items: { productName: string; size: string; colour: string; qty: number; lineTotal: number }[];
+  items: {
+    productName: string;
+    size: string;
+    colour: string;
+    qty: number;
+    lineTotal: number;
+    printText?: string | null;
+  }[];
 }
 
 /**
@@ -74,7 +81,7 @@ export function orderConfirmationEmail(
 ): MailMessage {
   const lines = order.items.map(
     (item) =>
-      `${String(item.qty)} x ${item.productName} (${item.size}, ${item.colour}): ${taka(item.lineTotal)}`,
+      `${String(item.qty)} x ${item.productName} (${item.size}, ${item.colour}${item.printText ? `, printed ${item.printText}` : ''}): ${taka(item.lineTotal)}`,
   );
   const offerSavings = order.discountTotal - order.couponDiscount;
   const totals = [
