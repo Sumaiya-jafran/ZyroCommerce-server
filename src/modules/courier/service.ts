@@ -116,6 +116,67 @@ export async function bookShipment(
   return { queued: outcome === 'unavailable', failed: false };
 }
 
+/** Most orders booked in one bulk request (A-108); each waits for the courier in turn. */
+export const BULK_SHIP_MAX = 50;
+
+/**
+ * Books several orders with one courier (R2-6, FR-R2-23), one after another so the courier is not
+ * flooded. One order failing never stops the rest. Courier mode is checked once up front, so a
+ * sandbox shop gets one clear error instead of a list of them.
+ */
+export async function bulkBookShipments(
+  prisma: PrismaClient,
+  couriers: CourierRegistry,
+  orderIds: readonly string[],
+  provider: CourierProvider,
+  actor: Actor,
+  logger: Logger,
+  requestId?: string,
+) {
+  adapterFor(couriers, provider);
+  if (provider !== 'MOCK' && (await getSetting(prisma, 'courier.mode')) !== 'live') {
+    throw courierErrors.sandbox();
+  }
+  const numbers = new Map(
+    (
+      await prisma.order.findMany({
+        where: { id: { in: [...orderIds] } },
+        select: { id: true, orderNumber: true },
+      })
+    ).map((o) => [o.id, o.orderNumber]),
+  );
+  const results: {
+    orderId: string;
+    orderNumber: string | null;
+    outcome: 'BOOKED' | 'QUEUED' | 'REFUSED' | 'ERROR';
+    code: string | null;
+    message: string | null;
+  }[] = [];
+  for (const orderId of orderIds) {
+    const orderNumber = numbers.get(orderId) ?? null;
+    try {
+      const r = await bookShipment(prisma, couriers, orderId, provider, actor, logger, requestId);
+      results.push({
+        orderId,
+        orderNumber,
+        outcome: r.failed ? 'REFUSED' : r.queued ? 'QUEUED' : 'BOOKED',
+        code: r.failed ? 'COURIER_REFUSED' : null,
+        message: r.failed ? 'The courier refused this parcel. Open the order to fix it.' : null,
+      });
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+      results.push({
+        orderId,
+        orderNumber,
+        outcome: 'ERROR',
+        code: error.code,
+        message: error.message,
+      });
+    }
+  }
+  return { results };
+}
+
 /**
  * One booking attempt: 'booked' (or nothing left to do), or 'rejected' when the courier refused
  * the parcel (marked FAILED so staff can fix it or enter tracking by hand). Throws when the

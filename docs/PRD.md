@@ -301,6 +301,24 @@ FR-R2-21
 Storefront
 Staff can feature approved reviews on the homepage. The homepage shows up to six featured reviews, newest pick first, each linking to its jersey; the section is hidden when none are featured. Rejecting or unpublishing a review takes it off the homepage
 R2
+Functional requirements (Release 2): bulk order actions
+Added 2026-12-02 from the Release 2 plan (decisions.md A-108). Bulk status changes already exist (FR-10).
+ID
+Area
+Requirement
+Priority
+FR-R2-22
+Admin
+Staff who can view orders can select orders on the order list (one at a time or all on the page, up to 100) and open one printable page with an invoice for each, every invoice starting on a new sheet
+R2
+FR-R2-23
+Admin
+Staff who can change orders and manage couriers can book the selected orders (up to 50) with one courier in one step. Each order is booked on its own; the result names every order that was not booked and why, and orders the courier did not answer for are queued for retry as with a single booking
+R2
+FR-R2-24
+Admin
+Staff who can view orders can download the selected orders (up to 100) as a CSV file that opens in Excel with Bangla intact. Phone, email and address columns are empty for staff without full customer access, and each download is written to the audit log
+R2
 Order and payment lifecycle
 Order status and payment status are two independent state machines. Neither field is derived from the other.
 • Order status: PENDING → CONFIRMED → PROCESSING → SHIPPED → DELIVERED. Exception states: CANCELLED, RETURNED, FAILED, ON_HOLD.

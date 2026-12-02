@@ -21,7 +21,9 @@ import {
   REFUND_METHODS,
   searchVariantsForOrder,
 } from './service.js';
+import { BULK_MAX, ordersCsv } from './export.js';
 import { loadAdminOrder } from './view.js';
+import { writeAudit } from '../audit/service.js';
 
 const Id = z.uuid();
 const OrderStatus = z.enum([
@@ -362,6 +364,46 @@ export function adminOrdersRouter(
     },
     async ({ body }, { req, auth: staff }) =>
       bulkChangeStatus(prisma, body.orderIds, body, staff.actor, auth.now(), ridOpt(req)),
+  );
+
+  defineRoute(
+    router,
+    registry,
+    mount,
+    {
+      method: 'post',
+      path: '/export',
+      access: access.staff('ORDERS_VIEW'),
+      summary: `The chosen orders (up to ${String(BULK_MAX)}) as CSV, in the order given. Contact details only with full customer access.`,
+      tags,
+      body: z.object({ orderIds: z.array(Id).min(1).max(BULK_MAX) }).strict(),
+      response: z.undefined(),
+      responseType: 'csv',
+    },
+    async ({ body }, { req, res, auth: staff }) => {
+      const fullContact = staff.permissions.has('CUSTOMERS_VIEW_FULL');
+      const ids = [...new Set(body.orderIds)];
+      const { csv, count } = await ordersCsv(prisma, ids, fullContact);
+      // Customer data leaving the system is worth a trace (A-108).
+      await prisma.$transaction((tx) =>
+        writeAudit(tx, {
+          actor: staff.actor,
+          action: 'orders.export',
+          entity: 'Order',
+          entityId: 'csv-export',
+          after: { count, fullContact },
+          requestId: ridOpt(req) ?? null,
+        }),
+      );
+      const date = auth.now().toISOString().slice(0, 10);
+      res
+        .status(200)
+        .setHeader('Cache-Control', 'no-store')
+        .setHeader('Content-Type', 'text/csv; charset=utf-8')
+        .setHeader('Content-Disposition', `attachment; filename="zyrocommerce-orders-${date}.csv"`)
+        .send(csv);
+      return undefined;
+    },
   );
 
   const detail = async (id: string, fullContact: boolean) =>

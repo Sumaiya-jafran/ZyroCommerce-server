@@ -82,7 +82,8 @@ export function createApp(deps: AppDeps): App {
       origin: deps.env.CORS_ORIGINS,
       credentials: true,
       allowedHeaders: ['Content-Type', CSRF_HEADER, REQUEST_ID_HEADER],
-      exposedHeaders: [REQUEST_ID_HEADER],
+      // Content-Disposition lets the admin keep the server's file name on CSV downloads (A-108).
+      exposedHeaders: [REQUEST_ID_HEADER, 'Content-Disposition'],
       maxAge: 600,
     }),
   );

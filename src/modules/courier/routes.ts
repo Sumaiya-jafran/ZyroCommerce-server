@@ -13,7 +13,9 @@ import { access } from '../auth/gate.js';
 import { TRACKING_STATUSES, type CourierRegistry } from './adapter.js';
 import {
   addManualTracking,
+  BULK_SHIP_MAX,
   bookShipment,
+  bulkBookShipments,
   handleCourierWebhook,
   processTrackingUpdate,
 } from './service.js';
@@ -78,6 +80,45 @@ export function adminCourierRouter(
     },
     async ({ params, body }, { req, auth }) =>
       bookShipment(prisma, couriers, params.id, body.courier, auth.actor, logger, requestId(req)),
+  );
+
+  defineRoute(
+    router,
+    registry,
+    mount,
+    {
+      method: 'post',
+      path: '/orders/bulk-shipments',
+      access: SHIPPING,
+      summary:
+        'Books up to 50 orders with one courier (R2-6). Each order is booked on its own, one after another; the result says what happened to each.',
+      tags,
+      body: z
+        .object({ orderIds: z.array(Id).min(1).max(BULK_SHIP_MAX), courier: Provider })
+        .strict(),
+      response: z.object({
+        results: z.array(
+          z.object({
+            orderId: Id,
+            orderNumber: z.string().nullable(),
+            /** BOOKED, QUEUED (courier unreachable, retried by the worker), REFUSED or ERROR. */
+            outcome: z.enum(['BOOKED', 'QUEUED', 'REFUSED', 'ERROR']),
+            code: z.string().nullable(),
+            message: z.string().nullable(),
+          }),
+        ),
+      }),
+    },
+    async ({ body }, { req, auth }) =>
+      bulkBookShipments(
+        prisma,
+        couriers,
+        [...new Set(body.orderIds)],
+        body.courier,
+        auth.actor,
+        logger,
+        requestId(req),
+      ),
   );
 
   defineRoute(
