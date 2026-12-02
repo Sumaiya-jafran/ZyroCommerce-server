@@ -80,6 +80,10 @@ describe('loadEnv', () => {
     expect(() => loadEnv({ ...production, MAIL_DRIVER: 'memory' })).toThrow(/MAIL_DRIVER/);
     expect(() => loadEnv({ ...production, WEB_ORIGIN: 'http://shop.test' })).toThrow(/WEB_ORIGIN/);
     expect(() => loadEnv({ ...production, COURIER_MOCK: 'true' })).toThrow(/COURIER_MOCK/);
+    expect(() => loadEnv({ ...production, ADMIN_TWO_FACTOR: 'optional' })).toThrow(
+      /ADMIN_TWO_FACTOR/,
+    );
+    expect(loadEnv(production).ADMIN_TWO_FACTOR).toBe('required');
   });
 
   it('turns the test courier on outside production and off in production', () => {

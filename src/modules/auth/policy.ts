@@ -60,3 +60,21 @@ export const RATE_RULES = {
   checkoutPerPhone: { name: 'checkout:phone', limit: 5, windowSeconds: HOUR },
   orderLookupPerIp: { name: 'order-lookup:ip', limit: 20, windowSeconds: 15 * MINUTE },
 } as const satisfies Record<string, RateRule>;
+
+/** Two-step sign-in (A-110). */
+export const TWO_FACTOR_POLICY = {
+  /** Time to type the code after a correct password. */
+  challengeTtlSeconds: 5 * MINUTE,
+  /** Wrong codes allowed on one challenge before the password must be typed again. */
+  challengeAttempts: 5,
+  /** A started set-up must be confirmed within this time. */
+  setupTtlSeconds: 15 * MINUTE,
+  recoveryCodeCount: 10,
+} as const;
+
+/** Wrong codes per account in 15 minutes, across challenges (A-110). */
+export const TWO_FACTOR_FAILURES_PER_USER = {
+  name: 'two-factor-fail:user',
+  limit: 10,
+  windowSeconds: 15 * MINUTE,
+} as const satisfies RateRule;

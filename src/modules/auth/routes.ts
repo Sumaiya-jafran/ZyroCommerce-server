@@ -432,19 +432,54 @@ function staffAuthRouter(registry: RouteRegistry, auth: AuthServices): Router {
       method: 'post',
       path: '/login',
       access: access.public,
-      summary: 'Admin and staff sign-in with email and password.',
+      summary:
+        'Admin and staff sign-in with email and password. With two-step sign-in on, no session starts yet: the answer carries a challenge for POST /admin/auth/login/two-factor (A-110). twoFactorSetupRequired means the admin must set it up before using the rest of the admin.',
       tags: ['admin-auth'],
       body: z.object({ email: EmailInput, password: z.string().min(1).max(256) }).strict(),
-      response: OkResponse,
+      response: z.discriminatedUnion('status', [
+        z.object({ status: z.literal('ok'), twoFactorSetupRequired: z.boolean() }),
+        z.object({ status: z.literal('two_factor_required'), challenge: z.string() }),
+      ]),
     },
     async ({ body }, { req, res }) => {
       const reqId = requestId(req);
-      const { issued } = await auth.staff.login({
+      const result = await auth.staff.login({
         email: body.email,
         password: body.password,
         ip: clientIp(req),
         userAgent: userAgent(req),
         ...(reqId ? { requestId: reqId } : {}),
+      });
+      if (result.kind === 'challenge') {
+        res.setHeader('Cache-Control', 'no-store');
+        return { status: 'two_factor_required' as const, challenge: result.challenge };
+      }
+      session.issue(res, result.issued);
+      return { status: 'ok' as const, twoFactorSetupRequired: result.twoFactorSetupRequired };
+    },
+  );
+
+  defineRoute(
+    router,
+    registry,
+    mount,
+    {
+      method: 'post',
+      path: '/login/two-factor',
+      access: access.public,
+      summary:
+        'Second sign-in step: a 6-digit code from the authenticator app or a backup code. Five wrong codes end the challenge (A-110).',
+      tags: ['admin-auth'],
+      body: z.object({ challenge: TokenInput, code: TwoFactorCodeInput }).strict(),
+      response: OkResponse,
+    },
+    async ({ body }, { req, res }) => {
+      await auth.limiter.hit(RATE_RULES.verifyPerIp, clientIp(req));
+      const { issued } = await auth.twoFactor.completeChallenge({
+        challenge: body.challenge,
+        code: body.code,
+        userAgent: userAgent(req),
+        requestId: requestId(req),
       });
       session.issue(res, issued);
       return { status: 'ok' as const };
@@ -458,10 +493,15 @@ function staffAuthRouter(registry: RouteRegistry, auth: AuthServices): Router {
     {
       method: 'get',
       path: '/me',
-      access: access.staff(),
-      summary: 'The signed-in admin or staff member and their effective permissions.',
+      access: access.staffDuringSetup,
+      summary:
+        'The signed-in admin or staff member, their effective permissions and two-step sign-in state.',
       tags: ['admin-auth'],
-      response: z.object({ user: StaffUserSchema, permissions: z.array(PermissionSchema) }),
+      response: z.object({
+        user: StaffUserSchema,
+        permissions: z.array(PermissionSchema),
+        twoFactor: z.object({ enabled: z.boolean(), setupRequired: z.boolean() }),
+      }),
     },
     (_input, { res, auth: caller }) => {
       res.setHeader('Cache-Control', 'no-store');
@@ -473,6 +513,10 @@ function staffAuthRouter(registry: RouteRegistry, auth: AuthServices): Router {
           role: caller.user.role as 'STAFF' | 'ADMIN',
         },
         permissions: [...caller.permissions].sort(),
+        twoFactor: {
+          enabled: caller.twoFactorEnabled,
+          setupRequired: caller.twoFactorSetupRequired,
+        },
       };
     },
   );
@@ -586,5 +630,137 @@ function staffAuthRouter(registry: RouteRegistry, auth: AuthServices): Router {
     },
   );
 
+  twoFactorRoutes(router, registry, mount, auth);
+
   return router;
+}
+
+const TwoFactorCodeInput = z.string().trim().min(6).max(20);
+const RecoveryCodesResponse = z.object({ recoveryCodes: z.array(z.string()) });
+
+/** Setting up and managing two-step sign-in for the signed-in account (A-110, FR-R2-26 to 28). */
+function twoFactorRoutes(
+  router: Router,
+  registry: RouteRegistry,
+  mount: string,
+  auth: AuthServices,
+): void {
+  const tags = ['admin-auth'];
+
+  defineRoute(
+    router,
+    registry,
+    mount,
+    {
+      method: 'get',
+      path: '/two-factor',
+      access: access.staffDuringSetup,
+      summary: 'Whether two-step sign-in is on, required, and how many backup codes are left.',
+      tags,
+      response: z.object({
+        enabled: z.boolean(),
+        enabledAt: z.iso.datetime().nullable(),
+        required: z.boolean(),
+        recoveryCodesLeft: z.number().int(),
+      }),
+    },
+    async (_input, { res, auth: caller }) => {
+      res.setHeader('Cache-Control', 'no-store');
+      return auth.twoFactor.status(caller.user.id);
+    },
+  );
+
+  defineRoute(
+    router,
+    registry,
+    mount,
+    {
+      method: 'post',
+      path: '/two-factor/setup',
+      access: access.staffDuringSetup,
+      summary:
+        'Starts set-up: a new secret and the otpauth link for the QR code. Confirm within 15 minutes with POST /two-factor/enable.',
+      tags,
+      response: z.object({ secret: z.string(), otpauthUrl: z.string() }),
+    },
+    async (_input, { res, auth: caller }) => {
+      res.setHeader('Cache-Control', 'no-store');
+      return auth.twoFactor.startSetup(caller.user.id);
+    },
+  );
+
+  defineRoute(
+    router,
+    registry,
+    mount,
+    {
+      method: 'post',
+      path: '/two-factor/enable',
+      access: access.staffDuringSetup,
+      summary:
+        'Turns two-step sign-in on with the first code from the app. Returns ten backup codes, shown only this once, and signs out the account’s other sessions. Audited.',
+      tags,
+      body: z.object({ code: TwoFactorCodeInput }).strict(),
+      response: RecoveryCodesResponse,
+    },
+    async ({ body }, { req, res, auth: caller }) => {
+      res.setHeader('Cache-Control', 'no-store');
+      const recoveryCodes = await auth.twoFactor.confirmSetup({
+        userId: caller.user.id,
+        familyId: caller.session.familyId,
+        code: body.code,
+        requestId: requestId(req),
+      });
+      return { recoveryCodes };
+    },
+  );
+
+  defineRoute(
+    router,
+    registry,
+    mount,
+    {
+      method: 'post',
+      path: '/two-factor/recovery-codes',
+      access: access.staff(),
+      summary: 'New backup codes with a code from the app; the old ones stop working. Audited.',
+      tags,
+      body: z.object({ code: TwoFactorCodeInput }).strict(),
+      response: RecoveryCodesResponse,
+    },
+    async ({ body }, { req, res, auth: caller }) => {
+      res.setHeader('Cache-Control', 'no-store');
+      const recoveryCodes = await auth.twoFactor.regenerateRecoveryCodes({
+        userId: caller.user.id,
+        code: body.code,
+        requestId: requestId(req),
+      });
+      return { recoveryCodes };
+    },
+  );
+
+  defineRoute(
+    router,
+    registry,
+    mount,
+    {
+      method: 'post',
+      path: '/two-factor/disable',
+      access: access.staff(),
+      summary:
+        'Switches two-step sign-in off with an app or backup code. Not allowed for the admin while it is required (403 TWO_FACTOR_REQUIRED). Audited.',
+      tags,
+      body: z.object({ code: TwoFactorCodeInput }).strict(),
+      response: OkResponse,
+    },
+    async ({ body }, { req, auth: caller }) => {
+      await auth.twoFactor.disable({
+        userId: caller.user.id,
+        familyId: caller.session.familyId,
+        code: body.code,
+        requestId: requestId(req),
+      });
+      return { status: 'ok' as const };
+    },
+  );
 }

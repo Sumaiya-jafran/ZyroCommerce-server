@@ -2327,7 +2327,105 @@
     },
     "/admin/auth/login": {
       "post": {
-        "summary": "Admin and staff sign-in with email and password.",
+        "summary": "Admin and staff sign-in with email and password. With two-step sign-in on, no session starts yet: the answer carries a challenge for POST /admin/auth/login/two-factor (A-110). twoFactorSetupRequired means the admin must set it up before using the rest of the admin.",
+        "tags": [
+          "admin-auth"
+        ],
+        "x-access": {
+          "kind": "public"
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "const": "ok"
+                        },
+                        "twoFactorSetupRequired": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "twoFactorSetupRequired"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "const": "two_factor_required"
+                        },
+                        "challenge": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "challenge"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                },
+                "required": [
+                  "email",
+                  "password"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/auth/login/two-factor": {
+      "post": {
+        "summary": "Second sign-in step: a 6-digit code from the authenticator app or a backup code. Five wrong codes end the challenge (A-110).",
         "tags": [
           "admin-auth"
         ],
@@ -2378,18 +2476,19 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "email": {
-                    "type": "string"
-                  },
-                  "password": {
+                  "challenge": {
                     "type": "string",
-                    "minLength": 1,
-                    "maxLength": 256
+                    "pattern": "^[A-Za-z0-9_-]{43}$"
+                  },
+                  "code": {
+                    "type": "string",
+                    "minLength": 6,
+                    "maxLength": 20
                   }
                 },
                 "required": [
-                  "email",
-                  "password"
+                  "challenge",
+                  "code"
                 ],
                 "additionalProperties": false
               }
@@ -2448,7 +2547,7 @@
     },
     "/admin/auth/me": {
       "get": {
-        "summary": "The signed-in admin or staff member and their effective permissions.",
+        "summary": "The signed-in admin or staff member, their effective permissions and two-step sign-in state.",
         "tags": [
           "admin-auth"
         ],
@@ -2519,11 +2618,28 @@
                           "REVIEWS_MANAGE"
                         ]
                       }
+                    },
+                    "twoFactor": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "setupRequired": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "enabled",
+                        "setupRequired"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
                     "user",
-                    "permissions"
+                    "permissions",
+                    "twoFactor"
                   ],
                   "additionalProperties": false
                 }
@@ -2809,6 +2925,347 @@
         },
         "security": [
           {
+            "csrfToken": []
+          }
+        ]
+      }
+    },
+    "/admin/auth/two-factor": {
+      "get": {
+        "summary": "Whether two-step sign-in is on, required, and how many backup codes are left.",
+        "tags": [
+          "admin-auth"
+        ],
+        "x-access": {
+          "kind": "staff",
+          "permissions": []
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "enabledAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "required": {
+                      "type": "boolean"
+                    },
+                    "recoveryCodesLeft": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "enabled",
+                    "enabledAt",
+                    "required",
+                    "recoveryCodesLeft"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ]
+      }
+    },
+    "/admin/auth/two-factor/disable": {
+      "post": {
+        "summary": "Switches two-step sign-in off with an app or backup code. Not allowed for the admin while it is required (403 TWO_FACTOR_REQUIRED). Audited.",
+        "tags": [
+          "admin-auth"
+        ],
+        "x-access": {
+          "kind": "staff",
+          "permissions": []
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "const": "ok"
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminSession": [],
+            "csrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 6,
+                    "maxLength": 20
+                  }
+                },
+                "required": [
+                  "code"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/auth/two-factor/enable": {
+      "post": {
+        "summary": "Turns two-step sign-in on with the first code from the app. Returns ten backup codes, shown only this once, and signs out the account’s other sessions. Audited.",
+        "tags": [
+          "admin-auth"
+        ],
+        "x-access": {
+          "kind": "staff",
+          "permissions": []
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "recoveryCodes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "recoveryCodes"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminSession": [],
+            "csrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 6,
+                    "maxLength": 20
+                  }
+                },
+                "required": [
+                  "code"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/auth/two-factor/recovery-codes": {
+      "post": {
+        "summary": "New backup codes with a code from the app; the old ones stop working. Audited.",
+        "tags": [
+          "admin-auth"
+        ],
+        "x-access": {
+          "kind": "staff",
+          "permissions": []
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "recoveryCodes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "recoveryCodes"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminSession": [],
+            "csrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 6,
+                    "maxLength": 20
+                  }
+                },
+                "required": [
+                  "code"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/auth/two-factor/setup": {
+      "post": {
+        "summary": "Starts set-up: a new secret and the otpauth link for the QR code. Confirm within 15 minutes with POST /two-factor/enable.",
+        "tags": [
+          "admin-auth"
+        ],
+        "x-access": {
+          "kind": "staff",
+          "permissions": []
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "secret": {
+                      "type": "string"
+                    },
+                    "otpauthUrl": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "secret",
+                    "otpauthUrl"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminSession": [],
             "csrfToken": []
           }
         ]
@@ -21399,6 +21856,9 @@
                           "passwordSet": {
                             "type": "boolean"
                           },
+                          "twoFactorEnabled": {
+                            "type": "boolean"
+                          },
                           "permissions": {
                             "type": "array",
                             "items": {
@@ -21448,6 +21908,7 @@
                           "preset",
                           "isActive",
                           "passwordSet",
+                          "twoFactorEnabled",
                           "permissions",
                           "lastSignInAt",
                           "createdAt"
@@ -21606,6 +22067,9 @@
                     "passwordSet": {
                       "type": "boolean"
                     },
+                    "twoFactorEnabled": {
+                      "type": "boolean"
+                    },
                     "permissions": {
                       "type": "array",
                       "items": {
@@ -21655,6 +22119,7 @@
                     "preset",
                     "isActive",
                     "passwordSet",
+                    "twoFactorEnabled",
                     "permissions",
                     "lastSignInAt",
                     "createdAt"
@@ -21798,6 +22263,9 @@
                     "passwordSet": {
                       "type": "boolean"
                     },
+                    "twoFactorEnabled": {
+                      "type": "boolean"
+                    },
                     "permissions": {
                       "type": "array",
                       "items": {
@@ -21847,6 +22315,7 @@
                     "preset",
                     "isActive",
                     "passwordSet",
+                    "twoFactorEnabled",
                     "permissions",
                     "lastSignInAt",
                     "createdAt"
@@ -21942,6 +22411,9 @@
                     "passwordSet": {
                       "type": "boolean"
                     },
+                    "twoFactorEnabled": {
+                      "type": "boolean"
+                    },
                     "permissions": {
                       "type": "array",
                       "items": {
@@ -21991,6 +22463,7 @@
                     "preset",
                     "isActive",
                     "passwordSet",
+                    "twoFactorEnabled",
                     "permissions",
                     "lastSignInAt",
                     "createdAt"
@@ -22138,6 +22611,9 @@
                     "passwordSet": {
                       "type": "boolean"
                     },
+                    "twoFactorEnabled": {
+                      "type": "boolean"
+                    },
                     "permissions": {
                       "type": "array",
                       "items": {
@@ -22187,6 +22663,7 @@
                     "preset",
                     "isActive",
                     "passwordSet",
+                    "twoFactorEnabled",
                     "permissions",
                     "lastSignInAt",
                     "createdAt"
@@ -22396,6 +22873,157 @@
                   },
                   "required": [
                     "ok"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminSession": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ]
+      }
+    },
+    "/admin/staff/{id}/two-factor/reset": {
+      "post": {
+        "summary": "Clears someone’s two-step sign-in after a lost phone and signs them out everywhere; they set it up again at their next sign-in. Not for your own account; only an admin can reset an admin. Audited (A-110).",
+        "tags": [
+          "admin-staff"
+        ],
+        "x-access": {
+          "kind": "staff",
+          "permissions": [
+            "STAFF_MANAGE"
+          ]
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "ADMIN",
+                        "STAFF"
+                      ]
+                    },
+                    "preset": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "ORDER_STAFF",
+                            "INVENTORY_STAFF"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "isActive": {
+                      "type": "boolean"
+                    },
+                    "passwordSet": {
+                      "type": "boolean"
+                    },
+                    "twoFactorEnabled": {
+                      "type": "boolean"
+                    },
+                    "permissions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "PRODUCTS_MANAGE",
+                          "STOCK_MANAGE",
+                          "ORDERS_VIEW",
+                          "ORDERS_UPDATE",
+                          "ORDERS_CREATE_MANUAL",
+                          "CUSTOMERS_VIEW_FULL",
+                          "CUSTOMERS_VIEW_LIMITED",
+                          "COURIERS_MANAGE",
+                          "REPORTS_FULL",
+                          "REPORTS_LIMITED",
+                          "REFUNDS_MANAGE",
+                          "STAFF_MANAGE",
+                          "SETTINGS_MANAGE",
+                          "OFFERS_MANAGE",
+                          "REVIEWS_MANAGE"
+                        ]
+                      }
+                    },
+                    "lastSignInAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "email",
+                    "role",
+                    "preset",
+                    "isActive",
+                    "passwordSet",
+                    "twoFactorEnabled",
+                    "permissions",
+                    "lastSignInAt",
+                    "createdAt"
                   ],
                   "additionalProperties": false
                 }

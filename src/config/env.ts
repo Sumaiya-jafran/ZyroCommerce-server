@@ -19,6 +19,11 @@ const EnvSchema = z
     REDIS_URL: z.url({ protocol: /^rediss?$/ }).optional(),
     /** Signs access tokens and the Google sign-in state cookie. At least 32 characters of randomness. */
     AUTH_SECRET: z.string().min(32),
+    /**
+     * Two-step sign-in for the admin account (R2-7, A-110): "required" (default) makes the admin
+     * set it up before using the admin; "optional" is for local work only and refused in production.
+     */
+    ADMIN_TWO_FACTOR: z.enum(['required', 'optional']).default('required'),
     /** The storefront's public origin. Login and reset links in emails point here. */
     WEB_ORIGIN: z.url({ protocol: /^https?$/ }).default('http://localhost:3000'),
     /** This API's public base URL. The Google redirect URI is built from it. */
@@ -158,6 +163,13 @@ const EnvSchema = z
         code: 'custom',
         path: ['AUTH_SECRET'],
         message: 'replace the example value in production',
+      });
+    }
+    if (env.ADMIN_TWO_FACTOR === 'optional') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ADMIN_TWO_FACTOR'],
+        message: 'two-step sign-in is required for the admin in production',
       });
     }
     if (env.COURIER_MOCK === true) {

@@ -58,56 +58,58 @@ The job worker runs with `npm run dev:worker`, or set `RUN_WORKER_IN_API=true` t
 
 ## Scripts
 
-| Script                            | What it does                                                                             |
-| --------------------------------- | ---------------------------------------------------------------------------------------- |
-| `npm run dev`                     | Start the API with reload, reading `.env` if present                                     |
-| `npm run build` / `npm start`     | Compile to `dist/` and run it                                                            |
-| `npm run lint`                    | ESLint (type-aware, strict), zero warnings allowed                                       |
-| `npm run format` / `format:check` | Prettier                                                                                 |
-| `npm run typecheck`               | `tsc --noEmit`                                                                           |
-| `npm test`                        | All tests: unit, HTTP, and database integration (needs PostgreSQL, see Testing)          |
-| `npm run test:unit`               | Tests that need no database                                                              |
-| `npm run test:db`                 | Database integration tests only                                                          |
-| `npm run check`                   | Lint, typecheck and tests together                                                       |
-| `npm run openapi:generate`        | Regenerate `openapi/openapi.json` from the route schemas                                 |
-| `npm run prisma:migrate`          | Create and apply a migration in development                                              |
-| `npm run prisma:deploy`           | Apply committed migrations (CI, staging, production)                                     |
-| `npm run admin:create`            | Create the first admin account (see Sign-in and sessions)                                |
-| `npm run db:seed`                 | Load Bangladesh locations and starting delivery fees (`-- --demo` adds a demo catalogue) |
+| Script                            | What it does                                                                              |
+| --------------------------------- | ----------------------------------------------------------------------------------------- |
+| `npm run dev`                     | Start the API with reload, reading `.env` if present                                      |
+| `npm run build` / `npm start`     | Compile to `dist/` and run it                                                             |
+| `npm run lint`                    | ESLint (type-aware, strict), zero warnings allowed                                        |
+| `npm run format` / `format:check` | Prettier                                                                                  |
+| `npm run typecheck`               | `tsc --noEmit`                                                                            |
+| `npm test`                        | All tests: unit, HTTP, and database integration (needs PostgreSQL, see Testing)           |
+| `npm run test:unit`               | Tests that need no database                                                               |
+| `npm run test:db`                 | Database integration tests only                                                           |
+| `npm run check`                   | Lint, typecheck and tests together                                                        |
+| `npm run openapi:generate`        | Regenerate `openapi/openapi.json` from the route schemas                                  |
+| `npm run prisma:migrate`          | Create and apply a migration in development                                               |
+| `npm run prisma:deploy`           | Apply committed migrations (CI, staging, production)                                      |
+| `npm run admin:create`            | Create the first admin account (see Sign-in and sessions)                                 |
+| `npm run admin:reset-two-factor`  | Clear one account's two-step sign-in when nobody can do it in the admin (`ACCOUNT_EMAIL`) |
+| `npm run db:seed`                 | Load Bangladesh locations and starting delivery fees (`-- --demo` adds a demo catalogue)  |
 
 ## Environment variables
 
 All variables are validated at start-up by [`src/config/env.ts`](src/config/env.ts); the process exits with the names of the invalid variables (never their values). See [`.env.example`](.env.example) for the full list with comments.
 
-| Variable                                               | Required          | Default                                      | Purpose                                                             |
-| ------------------------------------------------------ | ----------------- | -------------------------------------------- | ------------------------------------------------------------------- |
-| `DATABASE_URL`                                         | Yes               |                                              | PostgreSQL connection string                                        |
-| `REDIS_URL`                                            | No                |                                              | Redis for rate limits; without it limits are per process            |
-| `AUTH_SECRET`                                          | Yes               |                                              | Signs access tokens and the Google state cookie; 32+ characters     |
-| `WEB_ORIGIN`                                           | No                | `http://localhost:3000`                      | Storefront origin used in email links and redirects                 |
-| `API_PUBLIC_URL`                                       | No                | `http://localhost:4000`                      | Public API URL; the Google redirect URI is built from it            |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`            | No                |                                              | Google sign-in for customers; both or neither                       |
-| `MAIL_DRIVER`                                          | No                | `smtp`                                       | `smtp` (Mailpit locally) or `resend`                                |
-| `MAIL_FROM`                                            | No                | `ZyroCommerce <no-reply@zyrocommerce.local>` | Sender address                                                      |
-| `SMTP_URL`                                             | No                | `smtp://localhost:1025`                      | SMTP server for the `smtp` driver                                   |
-| `RESEND_API_KEY`                                       | With `resend`     |                                              | Resend API key                                                      |
-| `NODE_ENV`                                             | No                | `development`                                | `development`, `test` or `production`                               |
-| `PORT`                                                 | No                | `4000`                                       | HTTP port                                                           |
-| `LOG_LEVEL`                                            | No                | `info`                                       | pino level                                                          |
-| `CORS_ORIGINS`                                         | No                | `http://localhost:3000`                      | Allowed browser origins, comma-separated; https only in production  |
-| `TRUST_PROXY_HOPS`                                     | No                | `0`                                          | Reverse-proxy hops to trust for client IPs                          |
-| `JSON_BODY_LIMIT`                                      | No                | `100kb`                                      | Largest accepted JSON body                                          |
-| `UPLOAD_DIR`                                           | No                | `uploads`                                    | Folder for product photos (keep it on a persistent disk)            |
-| `MEDIA_PUBLIC_URL`                                     | No                | `API_PUBLIC_URL` + `/media`                  | Public URL of that folder, if served from elsewhere (a CDN)         |
-| `MEDIA_STORAGE`                                        | No                | `local`                                      | `local` (UPLOAD_DIR), `cloudinary` or `s3` (S3-compatible bucket)   |
-| `CLOUDINARY_CLOUD_NAME` / `_API_KEY` / `_API_SECRET`   | With `cloudinary` | folder `zyrocommerce` (`CLOUDINARY_FOLDER`)  | Cloudinary account for product photos (D-09)                        |
-| `S3_BUCKET` / `S3_REGION` / `S3_ENDPOINT`              | With `s3`         | region `auto`                                | Bucket, region and endpoint (R2, MinIO); keys via `AWS_*` variables |
-| `RUN_WORKER_IN_API`                                    | No                | `false`                                      | Run the job worker inside the API process                           |
-| `COURIER_MOCK`                                         | No                | `true` outside production                    | The test courier; refused in production                             |
-| `COURIER_MOCK_WEBHOOK_SECRET`                          | No                | Derived from `AUTH_SECRET`                   | Signs the test courier's webhooks                                   |
-| `STEADFAST_API_KEY` / `_SECRET_KEY` / `_WEBHOOK_TOKEN` | All or none       | off                                          | Steadfast courier (D-08); bookings also need courier mode live      |
-| `STEADFAST_BASE_URL`                                   | No                | `https://portal.packzy.com/api/v1`           | Steadfast API address                                               |
-| `SENTRY_DSN` / `SENTRY_ENVIRONMENT`                    | No                | off / `NODE_ENV`                             | Sentry error tracking (D-10), scrubbed of customer details          |
+| Variable                                               | Required          | Default                                      | Purpose                                                              |
+| ------------------------------------------------------ | ----------------- | -------------------------------------------- | -------------------------------------------------------------------- |
+| `DATABASE_URL`                                         | Yes               |                                              | PostgreSQL connection string                                         |
+| `REDIS_URL`                                            | No                |                                              | Redis for rate limits; without it limits are per process             |
+| `AUTH_SECRET`                                          | Yes               |                                              | Signs access tokens and the Google state cookie; 32+ characters      |
+| `ADMIN_TWO_FACTOR`                                     | No                | `required`                                   | `optional` turns off the admin two-step requirement; local work only |
+| `WEB_ORIGIN`                                           | No                | `http://localhost:3000`                      | Storefront origin used in email links and redirects                  |
+| `API_PUBLIC_URL`                                       | No                | `http://localhost:4000`                      | Public API URL; the Google redirect URI is built from it             |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`            | No                |                                              | Google sign-in for customers; both or neither                        |
+| `MAIL_DRIVER`                                          | No                | `smtp`                                       | `smtp` (Mailpit locally) or `resend`                                 |
+| `MAIL_FROM`                                            | No                | `ZyroCommerce <no-reply@zyrocommerce.local>` | Sender address                                                       |
+| `SMTP_URL`                                             | No                | `smtp://localhost:1025`                      | SMTP server for the `smtp` driver                                    |
+| `RESEND_API_KEY`                                       | With `resend`     |                                              | Resend API key                                                       |
+| `NODE_ENV`                                             | No                | `development`                                | `development`, `test` or `production`                                |
+| `PORT`                                                 | No                | `4000`                                       | HTTP port                                                            |
+| `LOG_LEVEL`                                            | No                | `info`                                       | pino level                                                           |
+| `CORS_ORIGINS`                                         | No                | `http://localhost:3000`                      | Allowed browser origins, comma-separated; https only in production   |
+| `TRUST_PROXY_HOPS`                                     | No                | `0`                                          | Reverse-proxy hops to trust for client IPs                           |
+| `JSON_BODY_LIMIT`                                      | No                | `100kb`                                      | Largest accepted JSON body                                           |
+| `UPLOAD_DIR`                                           | No                | `uploads`                                    | Folder for product photos (keep it on a persistent disk)             |
+| `MEDIA_PUBLIC_URL`                                     | No                | `API_PUBLIC_URL` + `/media`                  | Public URL of that folder, if served from elsewhere (a CDN)          |
+| `MEDIA_STORAGE`                                        | No                | `local`                                      | `local` (UPLOAD_DIR), `cloudinary` or `s3` (S3-compatible bucket)    |
+| `CLOUDINARY_CLOUD_NAME` / `_API_KEY` / `_API_SECRET`   | With `cloudinary` | folder `zyrocommerce` (`CLOUDINARY_FOLDER`)  | Cloudinary account for product photos (D-09)                         |
+| `S3_BUCKET` / `S3_REGION` / `S3_ENDPOINT`              | With `s3`         | region `auto`                                | Bucket, region and endpoint (R2, MinIO); keys via `AWS_*` variables  |
+| `RUN_WORKER_IN_API`                                    | No                | `false`                                      | Run the job worker inside the API process                            |
+| `COURIER_MOCK`                                         | No                | `true` outside production                    | The test courier; refused in production                              |
+| `COURIER_MOCK_WEBHOOK_SECRET`                          | No                | Derived from `AUTH_SECRET`                   | Signs the test courier's webhooks                                    |
+| `STEADFAST_API_KEY` / `_SECRET_KEY` / `_WEBHOOK_TOKEN` | All or none       | off                                          | Steadfast courier (D-08); bookings also need courier mode live       |
+| `STEADFAST_BASE_URL`                                   | No                | `https://portal.packzy.com/api/v1`           | Steadfast API address                                                |
+| `SENTRY_DSN` / `SENTRY_ENVIRONMENT`                    | No                | off / `NODE_ENV`                             | Sentry error tracking (D-10), scrubbed of customer details           |
 
 Secrets live only in the environment. Commit `.env.example`, never `.env`.
 
@@ -141,6 +143,14 @@ ADMIN_EMAIL=owner@example.com ADMIN_NAME="Shop Owner" ADMIN_PASSWORD='a long pas
 ```
 
 Locally, sign-in and reset emails land in Mailpit at http://localhost:8025.
+
+Two-step sign-in (A-110): the admin account must set up codes from an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password and similar) at its first sign-in; other staff may switch it on under Admin > Security. Each set-up gives ten one-time backup codes. An admin can reset a staff member's two-step sign-in from the Staff page. If the only admin loses their phone and backup codes, run this on the server:
+
+```bash
+ACCOUNT_EMAIL=owner@example.com npm run admin:reset-two-factor
+```
+
+`ADMIN_TWO_FACTOR=optional` turns the admin requirement off for local work only; production refuses it.
 
 ### Google sign-in setup
 

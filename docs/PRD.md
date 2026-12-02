@@ -320,7 +320,7 @@ Admin
 Staff who can view orders can download the selected orders (up to 100) as a CSV file that opens in Excel with Bangla intact. Phone, email and address columns are empty for staff without full customer access, and each download is written to the audit log
 R2
 Functional requirements (Release 2): more couriers and two-step sign-in
-Added 2026-12-02 from the Release 2 plan and Sumaiya's courier decision (decisions.md A-109, D-17).
+Added 2026-12-02 from the Release 2 plan (default 7: required for the admin, optional for staff) and Sumaiya's courier decision (decisions.md A-109, A-110, D-12, D-17).
 ID
 Area
 Requirement
@@ -328,6 +328,22 @@ Priority
 FR-R2-25
 Admin
 Pathao, Steadfast and RedX are listed in the admin with their connection state. A courier can be booked only once its API keys are set on the server; until then it shows as "Not connected yet". Pathao and RedX API connections are added at go-live
+R2
+FR-R2-26
+Admin
+Staff can turn on two-step sign-in with an authenticator app: scan a QR code (or type the key), confirm with the first code, and get ten one-time backup codes shown once. After that, sign-in asks for the 6-digit code or a backup code after the password; a code cannot be used twice
+R2
+FR-R2-27
+Admin
+Two-step sign-in is required for the admin account: until it is set up, the admin can only reach the set-up page. Staff may switch it on or off themselves; the admin cannot switch it off. Turning it on signs the account out of its other devices
+R2
+FR-R2-28
+Admin
+Staff can make new backup codes with an app code (the old ones stop working). An admin can reset another person's two-step sign-in after a lost phone, which signs them out everywhere; nobody can reset their own in the admin, and a server command covers an admin who lost both phone and backup codes
+R2
+FR-R2-29
+Admin
+Turning two-step sign-in on or off, new backup codes, resets and sign-ins (with whether an app or backup code was used) are written to the audit log. Secrets are stored encrypted and backup codes only as keyed hashes
 R2
 Order and payment lifecycle
 Order status and payment status are two independent state machines. Neither field is derived from the other.
@@ -391,7 +407,7 @@ Non-functional requirements
 • Pricing: the server calculates all prices, discounts, and delivery fees. The client never sends a trusted price.
 • Uploads: images are checked for type and size, re-encoded, and resized. Maximum file size is set in settings.
 • Privacy: logs never contain phone numbers, addresses, or payment data. Data deletion and export requests are handled by a documented manual process in the MVP.
-• Admin 2FA is recommended for Release 2; it is not required for the MVP.
+• Admin 2FA is recommended for Release 2; it is not required for the MVP. Built in Release 2 (FR-R2-26 to 29): required for the admin, optional for staff.
 • Rate limits on login, OTP or link requests, checkout, and lead forms.
 • Secrets in environment variables; dependency audit in CI.
 • Performance: Lighthouse performance score of 85 or higher on mobile for home, category, and product pages, measured on staging before launch. Product images served in modern formats at the right size.
@@ -413,6 +429,12 @@ Enables revocation
 PasswordReset
 id, user_id, token_hash, expires_at, used_at
 Single-use tokens
+TwoFactorRecoveryCode
+id, user_id, code_hash, used_at
+Release 2 (FR-R2-26 to 29): one-time backup codes; User also gains an encrypted TOTP secret, enabled_at and last_step
+StaffLoginChallenge
+id, user_id, token_hash, attempts, expires_at, used_at
+Release 2: the single-use step between password and code
 StaffPermission
 id, user_id, permission, granted_by, granted_at
 One row per permission per staff account

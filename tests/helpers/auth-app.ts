@@ -98,6 +98,11 @@ export function buildAuthApp(
     extraRoutes?: (app: Express, registry: RouteRegistry) => void;
     /** Also register this (fake-network) Steadfast adapter. */
     steadfast?: CourierAdapter;
+    /**
+     * Admins must set up two-step sign-in (A-110). Off by default so other tests can sign an
+     * admin in with a password alone; the two-step tests switch it on.
+     */
+    adminTwoFactor?: boolean;
   } = {},
 ): AuthTestApp {
   const capture = captureLogger();
@@ -115,6 +120,7 @@ export function buildAuthApp(
       webOrigin: WEB_ORIGIN,
       apiPublicUrl: API_URL,
       secureCookies: false,
+      adminTwoFactorRequired: options.adminTwoFactor ?? false,
     },
     now: clock.now,
   });

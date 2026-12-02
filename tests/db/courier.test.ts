@@ -130,7 +130,7 @@ describe('booking', () => {
     const res = await b.get('/admin/couriers').expect(200);
     expect(res.body).toEqual({
       items: [
-        { provider: 'MOCK', label: expect.any(String), canSimulate: true, connected: true },
+        { provider: 'MOCK', label: 'Test courier (mock)', canSimulate: true, connected: true },
         { provider: 'PATHAO', label: 'Pathao', canSimulate: false, connected: false },
         { provider: 'STEADFAST', label: 'Steadfast', canSimulate: false, connected: false },
         { provider: 'REDX', label: 'RedX', canSimulate: false, connected: false },

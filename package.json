@@ -28,6 +28,7 @@
     "test:unit": "vitest run --project unit",
     "test:db": "vitest run --project db",
     "admin:create": "tsx --env-file-if-exists=.env scripts/create-admin.ts",
+    "admin:reset-two-factor": "tsx --env-file-if-exists=.env scripts/reset-two-factor.ts",
     "db:seed": "tsx --env-file-if-exists=.env scripts/seed.ts"
   },
   "dependencies": {

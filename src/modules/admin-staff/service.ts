@@ -11,6 +11,7 @@ import { AppError } from '../../lib/errors.js';
 import type { Logger } from '../../lib/logger.js';
 import type { PrismaClient, Tx } from '../../lib/prisma.js';
 import { writeAudit } from '../audit/service.js';
+import type { TwoFactorService } from '../auth/two-factor-service.js';
 import type { SessionService } from '../auth/session-service.js';
 import type { Mailer } from '../mail/mailer.js';
 import { staffInviteEmail } from '../mail/templates.js';
@@ -28,6 +29,14 @@ export const staffErrors = {
     new AppError(409, 'CANNOT_CHANGE_SELF', 'You cannot deactivate your own account'),
   lastAdmin: () =>
     new AppError(409, 'LAST_ADMIN', 'The shop must keep at least one active admin account'),
+  resetOwnTwoFactor: () =>
+    new AppError(
+      409,
+      'CANNOT_CHANGE_SELF',
+      'You cannot reset your own two-step sign-in. Another admin can, or use the server command.',
+    ),
+  twoFactorNotOn: () =>
+    new AppError(409, 'TWO_FACTOR_NOT_ON', 'Two-step sign-in is not on for this account'),
 };
 
 export interface StaffDeps {
@@ -36,6 +45,7 @@ export interface StaffDeps {
   mailer: Mailer;
   logger: Logger;
   webOrigin: string;
+  twoFactor: TwoFactorService;
   now: () => Date;
 }
 
@@ -47,6 +57,7 @@ const staffSelect = {
   staffPreset: true,
   isActive: true,
   passwordHash: true,
+  totpEnabledAt: true,
   createdAt: true,
   permissions: { select: { permission: true } },
   sessions: {
@@ -69,6 +80,7 @@ function toStaff(u: StaffRow) {
     isActive: u.isActive,
     /** False until the person has chosen a password from the invitation. */
     passwordSet: u.passwordHash !== null,
+    twoFactorEnabled: u.totpEnabledAt !== null,
     permissions: u.permissions.map((p) => p.permission).sort(),
     lastSignInAt: u.sessions[0]?.createdAt.toISOString() ?? null,
     createdAt: u.createdAt.toISOString(),
@@ -265,6 +277,26 @@ export class StaffAdminService {
         after: { isActive: active },
         requestId: requestId ?? null,
       });
+      return getStaff(tx, id);
+    });
+  }
+
+  /**
+   * Clears someone else's two-step sign-in after a lost phone (A-110). Staff managers may reset
+   * staff; only an admin may reset another admin. The person is signed out everywhere.
+   */
+  async resetTwoFactor(
+    id: string,
+    actor: Actor,
+    actorIsAdmin: boolean,
+    requestId?: string,
+  ): Promise<StaffView> {
+    if (actor.id === id) throw staffErrors.resetOwnTwoFactor();
+    return this.deps.prisma.$transaction(async (tx) => {
+      const before = await getStaff(tx, id);
+      if (before.role === 'ADMIN' && !actorIsAdmin) throw staffErrors.notFound();
+      if (!before.twoFactorEnabled) throw staffErrors.twoFactorNotOn();
+      await this.deps.twoFactor.reset(tx, id, actor, requestId ?? null);
       return getStaff(tx, id);
     });
   }

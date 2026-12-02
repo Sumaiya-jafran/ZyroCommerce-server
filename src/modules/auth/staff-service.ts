@@ -11,6 +11,7 @@ import { normaliseEmail } from './customer-service.js';
 import { hashPassword, verifyPassword } from './password.js';
 import { PASSWORD_RESET_TTL_SECONDS, RATE_RULES } from './policy.js';
 import type { IssuedSession, SessionService } from './session-service.js';
+import type { TwoFactorService } from './two-factor-service.js';
 
 export const staffAuthErrors = {
   invalidCredentials: () =>
@@ -31,6 +32,7 @@ export interface StaffAuthDeps {
   limiter: RateLimiter;
   logger: Logger;
   webOrigin: string;
+  twoFactor: TwoFactorService;
   now?: () => Date;
 }
 
@@ -55,7 +57,10 @@ export class StaffAuthService {
     ip: string;
     userAgent?: string | undefined;
     requestId?: string;
-  }): Promise<{ issued: IssuedSession; userId: string }> {
+  }): Promise<
+    | { kind: 'session'; issued: IssuedSession; userId: string; twoFactorSetupRequired: boolean }
+    | { kind: 'challenge'; challenge: string }
+  > {
     const { prisma, limiter } = this.#deps;
     const email = normaliseEmail(input.email);
     await limiter.hit(RATE_RULES.staffLoginPerIp, input.ip);
@@ -71,6 +76,10 @@ export class StaffAuthService {
     }
 
     await limiter.reset(RATE_RULES.staffLoginFailuresPerEmail, email);
+    // With two-step sign-in on, the session only starts after the code (A-110).
+    if (user.totpEnabledAt) {
+      return { kind: 'challenge', challenge: await this.#deps.twoFactor.createChallenge(user.id) };
+    }
     const issued = await prisma.$transaction(async (tx) => {
       const session = await this.#deps.sessions.create(
         { userId: user.id, kind: 'ADMIN', userAgent: input.userAgent },
@@ -86,7 +95,12 @@ export class StaffAuthService {
       });
       return session;
     });
-    return { issued, userId: user.id };
+    return {
+      kind: 'session',
+      issued,
+      userId: user.id,
+      twoFactorSetupRequired: this.#deps.twoFactor.adminRequired && user.role === 'ADMIN',
+    };
   }
 
   /** Emails a single-use reset link. Same answer whether or not the account exists. */

@@ -38,6 +38,7 @@ describe('route security declarations', () => {
   it('every /admin route outside sign-in needs a staff session', () => {
     const signIn = new Set([
       'post /admin/auth/login',
+      'post /admin/auth/login/two-factor',
       'post /admin/auth/refresh',
       'post /admin/auth/logout',
       'post /admin/auth/password/forgot',
@@ -48,6 +49,19 @@ describe('route security declarations', () => {
       .filter((r) => r.access.kind !== 'staff')
       .map((r) => `${r.method} ${r.path}`);
     expect(open).toEqual([]);
+  });
+
+  it('opens only sign-in status and two-step set-up to an admin who has not set it up (A-110)', () => {
+    const duringSetup = routes
+      .filter((r) => r.access.kind === 'staff' && r.access.duringSetup === true)
+      .map((r) => `${r.method} ${r.path}`)
+      .sort();
+    expect(duringSetup).toEqual([
+      'get /admin/auth/me',
+      'get /admin/auth/two-factor',
+      'post /admin/auth/two-factor/enable',
+      'post /admin/auth/two-factor/setup',
+    ]);
   });
 
   it('refuses to define a signed-in route when no gate is configured', () => {

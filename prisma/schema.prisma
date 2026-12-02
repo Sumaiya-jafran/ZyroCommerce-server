@@ -66,17 +66,53 @@ model User {
   isActive        Boolean      @default(true)
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
+  /// Two-step sign-in (R2-7, A-110). Secrets are encrypted with a key derived from AUTH_SECRET.
+  totpSecretEnc   String?
+  totpEnabledAt   DateTime?
+  /// The last time step accepted, so a code cannot be used twice.
+  totpLastStep    Int?
+  /// A secret being set up, kept until the first code confirms it.
+  totpPendingEnc  String?
+  totpPendingAt   DateTime?
 
-  sessions       Session[]
-  passwordResets PasswordReset[]
-  permissions    StaffPermission[] @relation("permissionHolder")
-  grantedPerms   StaffPermission[] @relation("permissionGranter")
-  addresses      Address[]
-  orders         Order[]           @relation("orderUser")
-  customer       Customer?
-  cart           Cart?
-  wishlist       WishlistItem[]
-  reviews        Review[]          @relation("reviewAuthor")
+  sessions        Session[]
+  passwordResets  PasswordReset[]
+  permissions     StaffPermission[]       @relation("permissionHolder")
+  grantedPerms    StaffPermission[]       @relation("permissionGranter")
+  addresses       Address[]
+  orders          Order[]                 @relation("orderUser")
+  customer        Customer?
+  cart            Cart?
+  wishlist        WishlistItem[]
+  reviews         Review[]                @relation("reviewAuthor")
+  recoveryCodes   TwoFactorRecoveryCode[]
+  loginChallenges StaffLoginChallenge[]
+}
+
+/// One-time backup codes for two-step sign-in (A-110). Stored as keyed hashes only.
+model TwoFactorRecoveryCode {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @db.Uuid
+  codeHash  String    @unique
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// The step between a correct password and the authenticator code (A-110). Single use, 5 minutes.
+model StaffLoginChallenge {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model Session {
