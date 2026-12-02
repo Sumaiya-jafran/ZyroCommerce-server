@@ -67,6 +67,11 @@ export function createErrorHandler(logger: Logger): ErrorRequestHandler {
     const requestId = typeof req.id === 'string' ? req.id : 'unknown';
     const known = toAppError(error);
 
+    if (!known || known.status >= 500) {
+      // pino-http logs res.err on the "request errored" line, so that line shows the real cause
+      // instead of only "failed with status code 500".
+      res.err = error instanceof Error ? error : new Error(String(error));
+    }
     if (!known) {
       logger.error({ err: error, requestId }, 'Unhandled error');
       reportError(error, { requestId });

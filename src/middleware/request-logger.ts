@@ -45,6 +45,13 @@ export function createRequestLogger(logger: Logger) {
       if (res.statusCode >= 400) return 'warn';
       return 'info';
     },
+    // A 500 line carries the real cause (the error handler sets res.err), not only the status.
+    // Plain values, so the log redaction never walks the raw response object.
+    customErrorObject: (_req, res, error, value: Record<string, unknown>) => ({
+      ...value,
+      res: { statusCode: res.statusCode },
+      err: { type: error.name, message: error.message, stack: error.stack },
+    }),
     autoLogging: {
       ignore: (req) => safePath(req.url) === '/health',
     },
