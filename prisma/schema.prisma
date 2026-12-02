@@ -45,6 +45,7 @@ enum Permission {
   STAFF_MANAGE
   SETTINGS_MANAGE
   OFFERS_MANAGE // Release 2: offers and coupons; admin-only by default (A-97)
+  REVIEWS_MANAGE // Release 2: moderate and feature reviews; admin-only by default (A-107)
 }
 
 enum SessionKind {
@@ -60,21 +61,58 @@ model User {
   googleId        String?      @unique
   phone           String? // E.164, normalised; Q-14
   role            UserRole     @default(CUSTOMER)
-  passwordHash    String? // argon2id; staff and admin only (Q-04, Q-05)
+  passwordHash    String? // argon2id; staff, admin and customers who chose one (A-09, A-111)
   staffPreset     StaffPreset?
   isActive        Boolean      @default(true)
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
+  /// Two-step sign-in (R2-7, A-110). Secrets are encrypted with a key derived from AUTH_SECRET.
+  totpSecretEnc   String?
+  totpEnabledAt   DateTime?
+  /// The last time step accepted, so a code cannot be used twice.
+  totpLastStep    Int?
+  /// A secret being set up, kept until the first code confirms it.
+  totpPendingEnc  String?
+  totpPendingAt   DateTime?
 
-  sessions       Session[]
-  passwordResets PasswordReset[]
-  permissions    StaffPermission[] @relation("permissionHolder")
-  grantedPerms   StaffPermission[] @relation("permissionGranter")
-  addresses      Address[]
-  orders         Order[]           @relation("orderUser")
-  customer       Customer?
-  cart           Cart?
-  wishlist       WishlistItem[]
+  sessions        Session[]
+  passwordResets  PasswordReset[]
+  permissions     StaffPermission[]       @relation("permissionHolder")
+  grantedPerms    StaffPermission[]       @relation("permissionGranter")
+  addresses       Address[]
+  orders          Order[]                 @relation("orderUser")
+  customer        Customer?
+  cart            Cart?
+  wishlist        WishlistItem[]
+  reviews         Review[]                @relation("reviewAuthor")
+  recoveryCodes   TwoFactorRecoveryCode[]
+  loginChallenges StaffLoginChallenge[]
+}
+
+/// One-time backup codes for two-step sign-in (A-110). Stored as keyed hashes only.
+model TwoFactorRecoveryCode {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @db.Uuid
+  codeHash  String    @unique
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// The step between a correct password and the authenticator code (A-110). Single use, 5 minutes.
+model StaffLoginChallenge {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model Session {
@@ -96,17 +134,6 @@ model Session {
   @@index([familyId])
 }
 
-model MagicLinkToken {
-  id        String    @id @default(uuid(7)) @db.Uuid
-  email     String    @db.Citext
-  tokenHash String    @unique
-  expiresAt DateTime // 15 min proposed
-  usedAt    DateTime?
-  createdAt DateTime  @default(now())
-
-  @@index([email, createdAt])
-}
-
 model PasswordReset {
   id        String    @id @default(uuid(7)) @db.Uuid
   userId    String    @db.Uuid
@@ -115,6 +142,8 @@ model PasswordReset {
   usedAt    DateTime?
   createdAt DateTime  @default(now())
   user      User      @relation(fields: [userId], references: [id])
+
+  @@index([userId])
 }
 
 model StaffPermission {
@@ -244,6 +273,41 @@ model WishlistItem {
   @@index([productId])
 }
 
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// A customer's review of a product they received (R2-5, FR-R2-17 to 21). One per customer and
+/// product; nothing is public until staff approve it.
+model Review {
+  id            String       @id @default(uuid(7)) @db.Uuid
+  productId     String       @db.Uuid
+  userId        String       @db.Uuid
+  /// 1 to 5 stars (CHECK constraint).
+  rating        Int
+  body          String
+  /// Shown publicly, e.g. "Rahim U.": from the name on the customer's delivered order.
+  authorName    String
+  status        ReviewStatus @default(PENDING)
+  /// Staff pick for the homepage; only approved reviews can be featured.
+  featured      Boolean      @default(false)
+  /// Staff-only note on why a review was rejected.
+  staffNote     String?
+  moderatedAt   DateTime?
+  moderatedById String?      @db.Uuid
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  product       Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user          User         @relation("reviewAuthor", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+  @@index([productId, status, createdAt])
+  @@index([status, featured])
+  @@index([status, createdAt])
+}
+
 // ---------- Catalogue ----------
 
 enum ProductStatus {
@@ -335,6 +399,7 @@ model Product {
   variants        ProductVariant[]
   offers          OfferProduct[]
   wishlistedBy    WishlistItem[]
+  reviews         Review[]
 
   @@index([status, categoryId])
   @@index([status, popularityScore])

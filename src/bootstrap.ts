@@ -87,6 +87,7 @@ export function createAuth(
       webOrigin: env.WEB_ORIGIN.replace(/\/+$/, ''),
       apiPublicUrl: env.API_PUBLIC_URL.replace(/\/+$/, ''),
       secureCookies: env.NODE_ENV === 'production',
+      adminTwoFactorRequired: env.ADMIN_TWO_FACTOR === 'required',
     },
   });
 }

@@ -28,6 +28,7 @@ export const StaffSchema = z.object({
   preset: PresetSchema.nullable(),
   isActive: z.boolean(),
   passwordSet: z.boolean(),
+  twoFactorEnabled: z.boolean(),
   permissions: z.array(PermissionSchema),
   lastSignInAt: z.iso.datetime().nullable(),
   createdAt: z.iso.datetime(),
@@ -48,6 +49,7 @@ export function adminStaffRouter(
     mailer: auth.mailer,
     logger: auth.logger,
     webOrigin: auth.config.webOrigin,
+    twoFactor: auth.twoFactor,
     now: auth.now,
   });
 
@@ -168,6 +170,24 @@ export function adminStaffRouter(
     },
     async ({ params, body }, { req, auth: staff }) =>
       service.setActive(params.id, body.active, staff.actor, requestId(req)),
+  );
+
+  defineRoute(
+    router,
+    registry,
+    mount,
+    {
+      method: 'post',
+      path: '/:id/two-factor/reset',
+      access: manage,
+      summary:
+        'Clears someone’s two-step sign-in after a lost phone and signs them out everywhere; they set it up again at their next sign-in. Not for your own account; only an admin can reset an admin. Audited (A-110).',
+      tags,
+      params: z.object({ id: Id }),
+      response: StaffSchema,
+    },
+    async ({ params }, { req, auth: staff }) =>
+      service.resetTwoFactor(params.id, staff.actor, staff.user.role === 'ADMIN', requestId(req)),
   );
 
   defineRoute(

@@ -9,6 +9,7 @@ import type { GoogleOAuth } from './google.js';
 import { OAuthStateCodec } from './oauth-state.js';
 import { SessionService } from './session-service.js';
 import { StaffAuthService } from './staff-service.js';
+import { TwoFactorService } from './two-factor-service.js';
 
 export interface AuthConfig {
   secret: string;
@@ -18,6 +19,8 @@ export interface AuthConfig {
   apiPublicUrl: string;
   /** Secure cookies with __Host-/__Secure- names. True in production. */
   secureCookies: boolean;
+  /** Admin accounts must use two-step sign-in (A-110). Always true in production. */
+  adminTwoFactorRequired: boolean;
 }
 
 export interface AuthDeps {
@@ -37,6 +40,7 @@ export interface AuthServices {
   sessions: SessionService;
   customers: CustomerAuthService;
   staff: StaffAuthService;
+  twoFactor: TwoFactorService;
   google: GoogleOAuth | null;
   oauthState: OAuthStateCodec;
   limiter: RateLimiter;
@@ -50,6 +54,14 @@ export function createAuthServices(deps: AuthDeps): AuthServices {
   const now = deps.now ?? (() => new Date());
   const codec = new AccessTokenCodec(deps.config.secret);
   const sessions = new SessionService(deps.prisma, codec, now);
+  const twoFactor = new TwoFactorService({
+    prisma: deps.prisma,
+    sessions,
+    limiter: deps.limiter,
+    secret: deps.config.secret,
+    adminRequired: deps.config.adminTwoFactorRequired,
+    now,
+  });
   const common = {
     prisma: deps.prisma,
     mailer: deps.mailer,
@@ -64,11 +76,13 @@ export function createAuthServices(deps: AuthDeps): AuthServices {
       prisma: deps.prisma,
       codec,
       secureCookies: deps.config.secureCookies,
+      adminTwoFactorRequired: deps.config.adminTwoFactorRequired,
       now,
     }),
     sessions,
-    customers: new CustomerAuthService(common),
-    staff: new StaffAuthService({ ...common, sessions }),
+    customers: new CustomerAuthService({ ...common, sessions }),
+    staff: new StaffAuthService({ ...common, sessions, twoFactor }),
+    twoFactor,
     google: deps.google,
     oauthState: new OAuthStateCodec(deps.config.secret),
     limiter: deps.limiter,

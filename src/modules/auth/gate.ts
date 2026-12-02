@@ -19,14 +19,23 @@ export type Access =
   /** Public, but resolves the customer when signed in. */
   | { readonly kind: 'optionalCustomer' }
   | { readonly kind: 'customer' }
-  /** Admin or staff holding every listed permission. An empty list means any active staff. */
-  | { readonly kind: 'staff'; readonly permissions: readonly Permission[] };
+  /**
+   * Admin or staff holding every listed permission. An empty list means any active staff.
+   * `duringSetup` routes stay open to an admin who still has to set up two-step sign-in (A-110).
+   */
+  | {
+      readonly kind: 'staff';
+      readonly permissions: readonly Permission[];
+      readonly duringSetup?: boolean;
+    };
 
 export const access = {
   public: { kind: 'public' },
   optionalCustomer: { kind: 'optionalCustomer' },
   customer: { kind: 'customer' },
   staff: (...permissions: Permission[]) => ({ kind: 'staff', permissions }) as const,
+  /** Any staff, also before a required two-step set-up is done: sign-in status and set-up. */
+  staffDuringSetup: { kind: 'staff', permissions: [], duringSetup: true },
 } as const;
 
 export interface AuthUser {
@@ -53,6 +62,9 @@ export interface StaffAuth {
   session: AuthSession;
   permissions: ReadonlySet<Permission>;
   actor: Actor;
+  twoFactorEnabled: boolean;
+  /** An admin who must set up two-step sign-in before using the rest of the admin. */
+  twoFactorSetupRequired: boolean;
 }
 
 export type AuthFor<A extends Access> = A extends { kind: 'customer' }
@@ -70,12 +82,19 @@ export const authErrors = {
   invalid: () =>
     new AppError(401, 'SESSION_INVALID', 'Your session has ended. Please sign in again.'),
   forbidden: () => new AppError(403, 'FORBIDDEN', 'You do not have permission to do this'),
+  twoFactorSetupRequired: () =>
+    new AppError(
+      403,
+      'TWO_FACTOR_SETUP_REQUIRED',
+      'Set up two-step sign-in before using the admin',
+    ),
 };
 
 export interface AuthGateDeps {
   prisma: PrismaClient;
   codec: AccessTokenCodec;
   secureCookies: boolean;
+  adminTwoFactorRequired: boolean;
   now?: () => Date;
 }
 
@@ -101,7 +120,7 @@ export class AuthGate {
       case 'customer':
         return this.#customer(req, true);
       case 'staff':
-        return this.#staff(req, rule.permissions);
+        return this.#staff(req, rule.permissions, rule.duringSetup === true);
     }
   }
 
@@ -111,9 +130,16 @@ export class AuthGate {
     return { kind: 'customer', user: found.user, session: found.session };
   }
 
-  async #staff(req: Request, required: readonly Permission[]): Promise<StaffAuth> {
+  async #staff(
+    req: Request,
+    required: readonly Permission[],
+    duringSetup: boolean,
+  ): Promise<StaffAuth> {
     const found = await this.#session(req, 'ADMIN', true);
     if (!found) throw authErrors.required();
+    const twoFactorSetupRequired =
+      this.#deps.adminTwoFactorRequired && found.user.role === 'ADMIN' && !found.twoFactorEnabled;
+    if (twoFactorSetupRequired && !duringSetup) throw authErrors.twoFactorSetupRequired();
     const grants = await this.#deps.prisma.staffPermission.findMany({
       where: { userId: found.user.id },
       select: { permission: true },
@@ -130,6 +156,8 @@ export class AuthGate {
       session: found.session,
       permissions,
       actor: staffActor(found.user.id),
+      twoFactorEnabled: found.twoFactorEnabled,
+      twoFactorSetupRequired,
     };
   }
 
@@ -137,7 +165,7 @@ export class AuthGate {
     req: Request,
     kind: SessionKind,
     required: boolean,
-  ): Promise<{ user: AuthUser; session: AuthSession } | null> {
+  ): Promise<{ user: AuthUser; session: AuthSession; twoFactorEnabled: boolean } | null> {
     const token = readCookie(req, sessionCookieNames(kind, this.#deps.secureCookies).access);
     if (token === undefined) {
       if (required) throw authErrors.required();
@@ -154,7 +182,16 @@ export class AuthGate {
     const session = await this.#deps.prisma.session.findUnique({
       where: { id: claims.sessionId },
       include: {
-        user: { select: { id: true, name: true, email: true, role: true, isActive: true } },
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            role: true,
+            isActive: true,
+            totpEnabledAt: true,
+          },
+        },
       },
     });
     if (session?.userId !== claims.userId || session.kind !== kind) {
@@ -168,7 +205,11 @@ export class AuthGate {
     if (session.expiresAt <= now || session.idleExpiresAt <= now) throw authErrors.invalid();
     if (!session.user.isActive || !roleFits(kind, session.user.role)) throw authErrors.invalid();
 
-    const { isActive: _isActive, ...user } = session.user;
-    return { user, session: { id: session.id, familyId: session.familyId } };
+    const { isActive: _isActive, totpEnabledAt, ...user } = session.user;
+    return {
+      user,
+      session: { id: session.id, familyId: session.familyId },
+      twoFactorEnabled: totpEnabledAt !== null,
+    };
   }
 }

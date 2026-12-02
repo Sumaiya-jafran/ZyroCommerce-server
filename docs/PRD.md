@@ -14,7 +14,7 @@ Visitor
 Anyone browsing without an account
 Browse, search, view products, cart, guest checkout
 Customer
-Registered shopper (Google or email login)
+Registered shopper (Google, or email and password login)
 Everything a visitor can do, plus order history, addresses, wishlist, reviews
 Admin
 Shop owner
@@ -71,6 +71,10 @@ Manage offers and coupons (Release 2)
 Yes
 No
 No
+Moderate reviews (Release 2)
+Yes
+No
+No
 Every permission is checked on the server for each API route, not only hidden in the interface.
 Scope and phases
 The MVP covers what a shop needs to take real orders safely. Features that depend on third-party access or add polish move to later releases.
@@ -78,7 +82,7 @@ Phase
 Contents
 Exit condition
 MVP
-Storefront with search, filters, sorting, and out-of-stock handling; size and colour variants with per-variant stock; guest checkout and customer login with Google or email link; Cash on Delivery; order and payment lifecycle; stock reservation; admin products, orders, manual orders, customers, staff permissions, settings, basic reports, CSV export, and audit log; one courier integration plus manual tracking-ID entry; WhatsApp click-to-chat button; basic fraud control (phone confirmation and block list)
+Storefront with search, filters, sorting, and out-of-stock handling; size and colour variants with per-variant stock; guest checkout and customer login with Google or email and password; Cash on Delivery; order and payment lifecycle; stock reservation; admin products, orders, manual orders, customers, staff permissions, settings, basic reports, CSV export, and audit log; one courier integration plus manual tracking-ID entry; WhatsApp click-to-chat button; basic fraud control (phone confirmation and block list)
 Test orders pass end to end on staging, and the client signs off
 Release 2
 Additional courier providers, custom name and number printing, coupons, admin-created offers (bundles, buy X get Y, percent off) with banners and an end countdown, product reviews with moderation, wishlist, bulk order actions, CSV product import
@@ -130,7 +134,7 @@ Cash on Delivery at launch; when online payment is added later, an order is mark
 P0
 FR-09
 Account
-Google or email login; order history with live status; saved addresses; sessions can be revoked
+Google, or email and password login (decision D-18): signing up and logging in send no email, and a forgotten password is reset with an emailed link; order history with live status; saved addresses; sessions can be revoked
 P0
 FR-10
 Admin orders
@@ -271,6 +275,76 @@ FR-R2-16
 Account
 Each saved product shows "Back in stock" with the sizes that went from sold out to in stock after it was saved, for 14 days and while the size can still be bought. This is shown on the page only; no email or SMS is sent
 R2
+Functional requirements (Release 2): reviews
+Added 2026-12-02 from the Release 2 plan and Sumaiya's decision on homepage reviews (decisions.md A-107, D-16).
+ID
+Area
+Requirement
+Priority
+FR-R2-17
+Storefront
+A signed-in customer with a delivered order containing a product may write one review of it: 1 to 5 stars and 10 to 1,000 characters of text. They may change or delete it; a changed review waits for approval again
+R2
+FR-R2-18
+Admin
+No review is public until staff with the "Moderate reviews" permission approve it. Staff can approve, reject (with an optional staff-only note) or unpublish a review, and every change is written to the audit log
+R2
+FR-R2-19
+Storefront
+The product page shows the average rating and number of approved reviews near the name, and a reviews section with the count for each star and the approved reviews, newest first, a few at a time
+R2
+FR-R2-20
+Storefront
+A review shows the reviewer's first name and last initial, taken from the name on their delivered order, a "Verified buyer" label and the date. Email addresses and phone numbers are never shown
+R2
+FR-R2-21
+Storefront
+Staff can feature approved reviews on the homepage. The homepage shows up to six featured reviews, newest pick first, each linking to its jersey; the section is hidden when none are featured. Rejecting or unpublishing a review takes it off the homepage
+R2
+Functional requirements (Release 2): bulk order actions
+Added 2026-12-02 from the Release 2 plan (decisions.md A-108). Bulk status changes already exist (FR-10).
+ID
+Area
+Requirement
+Priority
+FR-R2-22
+Admin
+Staff who can view orders can select orders on the order list (one at a time or all on the page, up to 100) and open one printable page with an invoice for each, every invoice starting on a new sheet
+R2
+FR-R2-23
+Admin
+Staff who can change orders and manage couriers can book the selected orders (up to 50) with one courier in one step. Each order is booked on its own; the result names every order that was not booked and why, and orders the courier did not answer for are queued for retry as with a single booking
+R2
+FR-R2-24
+Admin
+Staff who can view orders can download the selected orders (up to 100) as a CSV file that opens in Excel with Bangla intact. Phone, email and address columns are empty for staff without full customer access, and each download is written to the audit log
+R2
+Functional requirements (Release 2): more couriers and two-step sign-in
+Added 2026-12-02 from the Release 2 plan (default 7: required for the admin, optional for staff) and Sumaiya's courier decision (decisions.md A-109, A-110, D-12, D-17).
+ID
+Area
+Requirement
+Priority
+FR-R2-25
+Admin
+Pathao, Steadfast and RedX are listed in the admin with their connection state. A courier can be booked only once its API keys are set on the server; until then it shows as "Not connected yet". Pathao and RedX API connections are added at go-live
+R2
+FR-R2-26
+Admin
+Staff can turn on two-step sign-in with an authenticator app: scan a QR code (or type the key), confirm with the first code, and get ten one-time backup codes shown once. After that, sign-in asks for the 6-digit code or a backup code after the password; a code cannot be used twice
+R2
+FR-R2-27
+Admin
+Two-step sign-in is required for the admin account: until it is set up, the admin can only reach the set-up page. Staff may switch it on or off themselves; the admin cannot switch it off. Turning it on signs the account out of its other devices
+R2
+FR-R2-28
+Admin
+Staff can make new backup codes with an app code (the old ones stop working). An admin can reset another person's two-step sign-in after a lost phone, which signs them out everywhere; nobody can reset their own in the admin, and a server command covers an admin who lost both phone and backup codes
+R2
+FR-R2-29
+Admin
+Turning two-step sign-in on or off, new backup codes, resets and sign-ins (with whether an app or backup code was used) are written to the audit log. Secrets are stored encrypted and backup codes only as keyed hashes
+R2
 Order and payment lifecycle
 Order status and payment status are two independent state machines. Neither field is derived from the other.
 • Order status: PENDING → CONFIRMED → PROCESSING → SHIPPED → DELIVERED. Exception states: CANCELLED, RETURNED, FAILED, ON_HOLD.
@@ -311,7 +385,7 @@ Google login
 Customer and admin login
 OAuth 2.0; consent screen and quotas to be checked before launch
 Resend
-Order confirmations and login links
+Order confirmations and password reset links
 Free plan allows 100 emails a day; a paid plan is likely at launch volume
 WhatsApp
 Click-to-chat order button
@@ -321,7 +395,7 @@ Technical stack and architecture
 • Front end: Next.js with React, Tailwind CSS, shadcn/ui components, and Framer Motion for transitions.
 • API: Node.js with Express, TypeScript, and input validation on every route.
 • Data: PostgreSQL for orders, products, and users, with Prisma as the ORM; Redis for carts, sessions, and rate limits.
-• Auth: Google OAuth for customers; a separate admin login with shorter sessions.
+• Auth: Google OAuth or email and password for customers (D-18); a separate admin login with shorter sessions.
 • Email and jobs: Resend for transactional email; a background worker for courier sync and webhook retries.
 • Hosting: deployed with Coolify (decision D-13), without Docker files in the repositories; the machine it runs on is still to be chosen.
 The front end never touches the database directly. Every change goes through the API, so the rules live in one place.
@@ -333,8 +407,8 @@ Non-functional requirements
 • Pricing: the server calculates all prices, discounts, and delivery fees. The client never sends a trusted price.
 • Uploads: images are checked for type and size, re-encoded, and resized. Maximum file size is set in settings.
 • Privacy: logs never contain phone numbers, addresses, or payment data. Data deletion and export requests are handled by a documented manual process in the MVP.
-• Admin 2FA is recommended for Release 2; it is not required for the MVP.
-• Rate limits on login, OTP or link requests, checkout, and lead forms.
+• Admin 2FA is recommended for Release 2; it is not required for the MVP. Built in Release 2 (FR-R2-26 to 29): required for the admin, optional for staff.
+• Rate limits on login, sign-up, password reset requests, two-step codes, checkout, and lead forms.
 • Secrets in environment variables; dependency audit in CI.
 • Performance: Lighthouse performance score of 85 or higher on mobile for home, category, and product pages, measured on staging before launch. Product images served in modern formats at the right size.
 • Reliability: daily database backups kept 14 days, with a restore test each quarter. Order creation and webhook handling are idempotent.
@@ -355,6 +429,12 @@ Enables revocation
 PasswordReset
 id, user_id, token_hash, expires_at, used_at
 Single-use tokens
+TwoFactorRecoveryCode
+id, user_id, code_hash, used_at
+Release 2 (FR-R2-26 to 29): one-time backup codes; User also gains an encrypted TOTP secret, enabled_at and last_step
+StaffLoginChallenge
+id, user_id, token_hash, attempts, expires_at, used_at
+Release 2: the single-use step between password and code
 StaffPermission
 id, user_id, permission, granted_by, granted_at
 One row per permission per staff account
@@ -413,8 +493,8 @@ AuditLog
 id, actor_id, entity, entity_id, change, created_at
 Append-only; written on every admin change
 Review (Release 2)
-id, product_id, user_id, rating, body, status
-Moderated before publishing
+id, product_id, user_id, rating, body, author_name, status, featured, staff_note, moderated_at, moderated_by
+Moderated before publishing; one per customer and product; only approved reviews can be featured
 Money is stored as integers in the smallest unit (paisa). Prices and discounts are copied into OrderItem at purchase time, so later changes never alter past orders. Deleting a product is an archive, so order history stays complete.
 Milestones
 Each gate is a written sign-off. Calendar dates are set once the scope is signed and the client confirms its content deadline.
@@ -450,7 +530,7 @@ Idempotency keys on checkout; WebhookEvent deduplication
 Google login or email delivery fails at launch
 Low
 High
-Monitor sign-in errors; email code login as fallback; watch the Resend daily limit
+Monitor sign-in errors; email and password login as fallback; watch the Resend daily limit
 Scope creep from custom print requests
 High
 Medium

@@ -11,9 +11,12 @@ import type { PrismaClient } from '../../lib/prisma.js';
 import { AppError } from '../../lib/errors.js';
 import { access } from '../auth/gate.js';
 import { TRACKING_STATUSES, type CourierRegistry } from './adapter.js';
+import { COURIER_LABEL } from './labels.js';
 import {
   addManualTracking,
+  BULK_SHIP_MAX,
   bookShipment,
+  bulkBookShipments,
   handleCourierWebhook,
   processTrackingUpdate,
 } from './service.js';
@@ -21,6 +24,8 @@ import {
 const Id = z.uuid();
 const Provider = z.enum(['MOCK', 'PATHAO', 'STEADFAST', 'REDX']);
 /** Booking and tracking need both: the order permission and Manage couriers (PRD permissions). */
+/** Real couriers the shop can work with (Q-03). Each stays listed, not connected, until its keys are set. */
+const REAL_COURIERS = ['PATHAO', 'STEADFAST', 'REDX'] as const;
 const SHIPPING = access.staff('ORDERS_UPDATE', 'COURIERS_MANAGE');
 
 export function adminCourierRouter(
@@ -42,20 +47,28 @@ export function adminCourierRouter(
       path: '/couriers',
       access: access.staff('ORDERS_VIEW'),
       summary:
-        'Couriers that can be booked. Only the test courier exists until one is set up (Q-03).',
+        'Every courier the shop can use, and whether it is connected (A-109). Pathao, Steadfast and RedX are always listed; one is connected only when its API keys are set on the server. Only connected couriers can be booked.',
       tags,
       response: z.object({
         items: z.array(
-          z.object({ provider: Provider, label: z.string(), canSimulate: z.boolean() }),
+          z.object({
+            provider: Provider,
+            label: z.string(),
+            canSimulate: z.boolean(),
+            connected: z.boolean(),
+          }),
         ),
       }),
     },
     () =>
       Promise.resolve({
-        items: [...couriers.values()].flatMap((c) =>
-          c.provider === 'MANUAL'
-            ? []
-            : [{ provider: c.provider, label: c.label, canSimulate: c.provider === 'MOCK' }],
+        items: [...(couriers.has('MOCK') ? (['MOCK'] as const) : []), ...REAL_COURIERS].map(
+          (provider) => ({
+            provider,
+            label: couriers.get(provider)?.label ?? COURIER_LABEL[provider],
+            canSimulate: provider === 'MOCK',
+            connected: couriers.has(provider),
+          }),
         ),
       }),
   );
@@ -78,6 +91,45 @@ export function adminCourierRouter(
     },
     async ({ params, body }, { req, auth }) =>
       bookShipment(prisma, couriers, params.id, body.courier, auth.actor, logger, requestId(req)),
+  );
+
+  defineRoute(
+    router,
+    registry,
+    mount,
+    {
+      method: 'post',
+      path: '/orders/bulk-shipments',
+      access: SHIPPING,
+      summary:
+        'Books up to 50 orders with one courier (R2-6). Each order is booked on its own, one after another; the result says what happened to each.',
+      tags,
+      body: z
+        .object({ orderIds: z.array(Id).min(1).max(BULK_SHIP_MAX), courier: Provider })
+        .strict(),
+      response: z.object({
+        results: z.array(
+          z.object({
+            orderId: Id,
+            orderNumber: z.string().nullable(),
+            /** BOOKED, QUEUED (courier unreachable, retried by the worker), REFUSED or ERROR. */
+            outcome: z.enum(['BOOKED', 'QUEUED', 'REFUSED', 'ERROR']),
+            code: z.string().nullable(),
+            message: z.string().nullable(),
+          }),
+        ),
+      }),
+    },
+    async ({ body }, { req, auth }) =>
+      bulkBookShipments(
+        prisma,
+        couriers,
+        [...new Set(body.orderIds)],
+        body.courier,
+        auth.actor,
+        logger,
+        requestId(req),
+      ),
   );
 
   defineRoute(

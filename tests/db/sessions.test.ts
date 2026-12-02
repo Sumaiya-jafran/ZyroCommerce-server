@@ -8,7 +8,7 @@ import {
   createStaff,
   signInCustomer,
   signInStaff,
-  tokenFromLastEmail,
+  customerPasswordLogin,
   type AuthTestApp,
 } from '../helpers/auth-app.js';
 import { prisma, resetDatabase } from '../helpers/db.js';
@@ -25,10 +25,7 @@ function cookieValue(res: { headers: Record<string, unknown> }, name: string): s
 
 async function signInCapturingRefresh(t: AuthTestApp) {
   const b = await browser(t.app);
-  await b.post('/auth/email/start', { email: 'tabs@example.test' }).expect(202);
-  const verify = await b
-    .post('/auth/email/verify', { token: tokenFromLastEmail(t.mailer) })
-    .expect(200);
+  const verify = await customerPasswordLogin(b, 'tabs@example.test');
   const refreshToken = cookieValue(verify, 'zc_rt');
   if (refreshToken === undefined) throw new Error('No refresh cookie');
   return { b, refreshToken };

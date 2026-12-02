@@ -7,7 +7,7 @@ import { createApp } from '../../src/app.js';
 import { buildRegistry } from '../../src/http/build-registry.js';
 import { defineRoute, RouteRegistry } from '../../src/http/route.js';
 import { access } from '../../src/modules/auth/gate.js';
-import { magicLinkEmail } from '../../src/modules/mail/templates.js';
+import { customerPasswordResetEmail } from '../../src/modules/mail/templates.js';
 import { ResendMailer } from '../../src/modules/mail/mailer.js';
 import { captureLogger } from '../helpers/log-capture.js';
 
@@ -38,6 +38,7 @@ describe('route security declarations', () => {
   it('every /admin route outside sign-in needs a staff session', () => {
     const signIn = new Set([
       'post /admin/auth/login',
+      'post /admin/auth/login/two-factor',
       'post /admin/auth/refresh',
       'post /admin/auth/logout',
       'post /admin/auth/password/forgot',
@@ -48,6 +49,19 @@ describe('route security declarations', () => {
       .filter((r) => r.access.kind !== 'staff')
       .map((r) => `${r.method} ${r.path}`);
     expect(open).toEqual([]);
+  });
+
+  it('opens only sign-in status and two-step set-up to an admin who has not set it up (A-110)', () => {
+    const duringSetup = routes
+      .filter((r) => r.access.kind === 'staff' && r.access.duringSetup === true)
+      .map((r) => `${r.method} ${r.path}`)
+      .sort();
+    expect(duringSetup).toEqual([
+      'get /admin/auth/me',
+      'get /admin/auth/two-factor',
+      'post /admin/auth/two-factor/enable',
+      'post /admin/auth/two-factor/setup',
+    ]);
   });
 
   it('refuses to define a signed-in route when no gate is configured', () => {
@@ -129,14 +143,14 @@ describe('CSRF on a public route', () => {
 
 describe('email', () => {
   it('escapes the link in the HTML body', () => {
-    const message = magicLinkEmail(
+    const message = customerPasswordResetEmail(
       'a@example.test',
-      'http://localhost:3000/auth/verify#token=a"><script>',
-      15,
+      'http://localhost:3000/reset-password#token=a"><script>',
+      30,
     );
     expect(message.html).not.toContain('"><script>');
     expect(message.html).toContain('&quot;&gt;&lt;script&gt;');
-    expect(message.text).toContain('expires in 15 minutes');
+    expect(message.text).toContain('expires in 30 minutes');
   });
 
   it('sends through the Resend API and reports only the status on failure', async () => {

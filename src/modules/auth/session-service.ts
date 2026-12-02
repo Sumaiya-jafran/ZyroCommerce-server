@@ -29,7 +29,9 @@ export type RevokeReason =
   | 'REUSE_DETECTED'
   | 'EXPIRED'
   | 'PASSWORD_CHANGED'
-  | 'ACCOUNT_DISABLED';
+  | 'ACCOUNT_DISABLED'
+  /** Two-step sign-in was switched on, off or reset (A-110). */
+  | 'TWO_FACTOR_CHANGED';
 
 export interface ActiveSession {
   familyId: string;

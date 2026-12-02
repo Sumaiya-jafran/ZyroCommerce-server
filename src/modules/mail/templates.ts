@@ -24,23 +24,23 @@ function layout(
 </body></html>`;
 }
 
-export function magicLinkEmail(to: string, url: string, minutes: number): MailMessage {
-  const intro = `Use the button below to sign in to ${SHOP_NAME}. The link works once and expires in ${String(minutes)} minutes.`;
-  const ignore = 'If you did not ask to sign in, you can ignore this email.';
-  return {
-    to,
-    subject: `Your ${SHOP_NAME} sign-in link`,
-    text: `${intro}\n\n${url}\n\n${ignore}\n`,
-    html: layout('Sign in', [intro, ignore], { label: 'Sign in', url }),
-  };
-}
-
 export function passwordResetEmail(to: string, url: string, minutes: number): MailMessage {
   const intro = `Someone asked to reset the password for your ${SHOP_NAME} admin account. The link works once and expires in ${String(minutes)} minutes.`;
   const ignore = 'If this was not you, ignore this email. Your password stays the same.';
   return {
     to,
     subject: `Reset your ${SHOP_NAME} admin password`,
+    text: `${intro}\n\n${url}\n\n${ignore}\n`,
+    html: layout('Reset your password', [intro, ignore], { label: 'Choose a new password', url }),
+  };
+}
+
+export function customerPasswordResetEmail(to: string, url: string, minutes: number): MailMessage {
+  const intro = `Someone asked to reset the password for your ${SHOP_NAME} account. The link works once and expires in ${String(minutes)} minutes.`;
+  const ignore = 'If this was not you, ignore this email. Your password stays the same.';
+  return {
+    to,
+    subject: `Reset your ${SHOP_NAME} password`,
     text: `${intro}\n\n${url}\n\n${ignore}\n`,
     html: layout('Reset your password', [intro, ignore], { label: 'Choose a new password', url }),
   };

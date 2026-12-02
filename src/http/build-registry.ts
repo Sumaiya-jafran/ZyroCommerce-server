@@ -29,6 +29,7 @@ export function buildRegistry(): RouteRegistry {
       webOrigin: 'http://localhost:3000',
       apiPublicUrl: 'http://localhost:4000',
       secureCookies: false,
+      adminTwoFactorRequired: true,
     },
   });
   const { registry } = createApp({
