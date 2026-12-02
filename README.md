@@ -49,10 +49,10 @@ The storefront and admin run from [ZyroCommerce-client](https://github.com/Sumai
 
 ### Optional services
 
-| Service | Why                                                                      | Without it                                                                                                      |
-| ------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| Redis   | Rate limits shared between processes (`REDIS_URL`)                       | Leave `REDIS_URL` empty; limits are kept per process                                                            |
-| Mailpit | Catches every email sent in development (`SMTP_URL`, inbox on port 8025) | Emails are not delivered: email sign-in links are only logged as failed, order emails are retried by the worker |
+| Service | Why                                                                      | Without it                                                                                                                                         |
+| ------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Redis   | Rate limits shared between processes (`REDIS_URL`)                       | Leave `REDIS_URL` empty; limits are kept per process                                                                                               |
+| Mailpit | Catches every email sent in development (`SMTP_URL`, inbox on port 8025) | Emails are not delivered: password reset links are only logged as failed (sign-up and login need no email), order emails are retried by the worker |
 
 The job worker runs with `npm run dev:worker`, or set `RUN_WORKER_IN_API=true` to run it inside the API process.
 
@@ -126,7 +126,7 @@ The db tests apply migrations to `TEST_DATABASE_URL` and **empty that database b
 
 | Who             | How                                                  | Session                                              |
 | --------------- | ---------------------------------------------------- | ---------------------------------------------------- |
-| Customers       | Google, or a single-use email link valid 15 minutes  | 15-minute access token; idle 30 days; max 90 days    |
+| Customers       | Google, or email and password; reset link 30 minutes | 15-minute access token; idle 30 days; max 90 days    |
 | Admin and staff | Email and password (argon2id); reset link 30 minutes | 5-minute access token; idle 30 minutes; max 12 hours |
 
 - Sessions are rows in the `Session` table. Each refresh rotates the refresh token; replaying an old one (more than 20 seconds after it was rotated) signs out that whole sign-in. Customers can list and revoke their devices under `/account/sessions`.
@@ -134,7 +134,7 @@ The db tests apply migrations to `TEST_DATABASE_URL` and **empty that database b
 - Every POST, PUT, PATCH and DELETE needs the `x-csrf-token` header from `GET /auth/csrf`, and a browser `Origin` from `CORS_ORIGINS`.
 - When a call returns `401 ACCESS_TOKEN_EXPIRED`, the client calls `POST /auth/refresh` (or `/admin/auth/refresh`) and retries once. `409 REFRESH_CONFLICT` means another tab refreshed first: retry.
 - Every route declares `access` in `defineRoute`: `public`, `optionalCustomer`, `customer`, or `staff(...permissions)`. The gate checks the session row, the account and the permissions on every request, so revoking a session or a permission takes effect at once. A test fails if any state-changing route skips CSRF or any `/admin` route skips the staff check.
-- Five wrong passwords for one staff account in 15 minutes lock password sign-in for that account until the window ends. Sign-in, link and reset requests are rate-limited per IP and per address (`src/modules/auth/policy.ts`).
+- Five wrong passwords for one account (staff or customer) in 15 minutes lock password sign-in for that account until the window ends. Sign-in, sign-up and reset requests are rate-limited per IP and per address (`src/modules/auth/policy.ts`). Customers who signed up with Google or the old email link have no password: they use Google, or set one with Forgot password or on their account page (A-111).
 
 Create the first admin once per environment. The password is read from the environment, not the command line:
 

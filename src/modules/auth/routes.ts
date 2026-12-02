@@ -20,6 +20,8 @@ import { OAUTH_STATE_TTL_SECONDS, RATE_RULES } from './policy.js';
 import { safeReturnTo } from './return-to.js';
 import {
   AcceptedResponse,
+  CustomerNameInput,
+  CustomerPasswordInput,
   CustomerUserSchema,
   EmailInput,
   OkResponse,
@@ -138,21 +140,76 @@ function customerAuthRouter(registry: RouteRegistry, auth: AuthServices): Router
     mount,
     {
       method: 'post',
-      path: '/email/start',
+      path: '/register',
       access: access.public,
       summary:
-        'Emails a single-use sign-in link. Always answers 202, whether or not the address has an account.',
+        'Creates a customer account with name, email and password, and signs it in. No email is sent. 409 EMAIL_TAKEN when the address already has an account (A-111).',
       tags: ['auth'],
-      body: z.object({ email: EmailInput, returnTo: ReturnToInput }).strict(),
+      body: z
+        .object({ name: CustomerNameInput, email: EmailInput, password: CustomerPasswordInput })
+        .strict(),
+      response: z.object({ user: CustomerUserSchema }),
+      successStatus: 201,
+    },
+    async ({ body }, { req, res }) => {
+      const user = await auth.customers.register({ ...body, ip: clientIp(req) });
+      session.issue(
+        res,
+        await auth.sessions.create({
+          userId: user.id,
+          kind: 'CUSTOMER',
+          userAgent: userAgent(req),
+        }),
+      );
+      return { user };
+    },
+  );
+
+  defineRoute(
+    router,
+    registry,
+    mount,
+    {
+      method: 'post',
+      path: '/login',
+      access: access.public,
+      summary:
+        'Customer sign-in with email and password. 401 INVALID_CREDENTIALS for any wrong detail; 5 failures for one email in 15 minutes lock it for the window (A-111).',
+      tags: ['auth'],
+      body: z.object({ email: EmailInput, password: z.string().min(1).max(256) }).strict(),
+      response: z.object({ user: CustomerUserSchema }),
+    },
+    async ({ body }, { req, res }) => {
+      const user = await auth.customers.login({ ...body, ip: clientIp(req) });
+      session.issue(
+        res,
+        await auth.sessions.create({
+          userId: user.id,
+          kind: 'CUSTOMER',
+          userAgent: userAgent(req),
+        }),
+      );
+      return { user };
+    },
+  );
+
+  defineRoute(
+    router,
+    registry,
+    mount,
+    {
+      method: 'post',
+      path: '/password/forgot',
+      access: access.public,
+      summary:
+        'Emails a customer password reset link valid for 30 minutes. Also how a Google-only account adds a password. Always answers 202.',
+      tags: ['auth'],
+      body: z.object({ email: EmailInput }).strict(),
       response: AcceptedResponse,
       successStatus: 202,
     },
     async ({ body }, { req }) => {
-      await auth.customers.requestEmailLink({
-        email: body.email,
-        returnTo: body.returnTo,
-        ip: clientIp(req),
-      });
+      await auth.customers.requestPasswordReset({ email: body.email, ip: clientIp(req) });
       return { status: 'accepted' as const };
     },
   );
@@ -163,24 +220,21 @@ function customerAuthRouter(registry: RouteRegistry, auth: AuthServices): Router
     mount,
     {
       method: 'post',
-      path: '/email/verify',
+      path: '/password/reset',
       access: access.public,
-      summary: 'Uses a sign-in link token and starts a customer session.',
+      summary:
+        'Sets a new customer password with a reset link token, marks the email verified and signs the account out everywhere.',
       tags: ['auth'],
-      body: z.object({ token: TokenInput }).strict(),
-      response: z.object({ user: CustomerUserSchema }),
+      body: z.object({ token: TokenInput, password: CustomerPasswordInput }).strict(),
+      response: OkResponse,
     },
-    async ({ body }, { req, res }) => {
-      const user = await auth.customers.verifyEmailLink({ token: body.token, ip: clientIp(req) });
-      session.issue(
-        res,
-        await auth.sessions.create({
-          userId: user.id,
-          kind: 'CUSTOMER',
-          userAgent: userAgent(req),
-        }),
-      );
-      return { user };
+    async ({ body }, { req }) => {
+      await auth.customers.resetPassword({
+        token: body.token,
+        password: body.password,
+        ip: clientIp(req),
+      });
+      return { status: 'ok' as const };
     },
   );
 
@@ -413,6 +467,55 @@ function accountRouter(registry: RouteRegistry, auth: AuthServices): Router {
         exceptFamilyId: caller.session.familyId,
       });
       return { revoked };
+    },
+  );
+
+  defineRoute(
+    router,
+    registry,
+    mount,
+    {
+      method: 'get',
+      path: '/security',
+      access: access.customer,
+      summary: 'Whether this customer has a password and a linked Google account.',
+      tags: ['account'],
+      response: z.object({ hasPassword: z.boolean(), google: z.boolean() }),
+    },
+    async (_input, { res, auth: caller }) => {
+      res.setHeader('Cache-Control', 'no-store');
+      return auth.customers.security(caller.user.id);
+    },
+  );
+
+  defineRoute(
+    router,
+    registry,
+    mount,
+    {
+      method: 'post',
+      path: '/password',
+      access: access.customer,
+      summary:
+        'Sets or changes the password. currentPassword is required when the account already has one. Signs out the other devices.',
+      tags: ['account'],
+      body: z
+        .object({
+          currentPassword: z.string().min(1).max(256).optional(),
+          newPassword: CustomerPasswordInput,
+        })
+        .strict(),
+      response: OkResponse,
+    },
+    async ({ body }, { req, auth: caller }) => {
+      await auth.limiter.hit(RATE_RULES.verifyPerIp, clientIp(req));
+      await auth.customers.setPassword({
+        userId: caller.user.id,
+        familyId: caller.session.familyId,
+        currentPassword: body.currentPassword,
+        newPassword: body.newPassword,
+      });
+      return { status: 'ok' as const };
     },
   );
 

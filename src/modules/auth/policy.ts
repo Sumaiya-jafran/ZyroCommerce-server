@@ -22,9 +22,7 @@ export const SESSION_POLICY: Readonly<Record<SessionKind, SessionPolicy>> = {
   ADMIN: { accessTtlSeconds: 5 * MINUTE, idleSeconds: 30 * MINUTE, absoluteSeconds: 12 * HOUR },
 };
 
-/** Email sign-in links (A-08). */
-export const MAGIC_LINK_TTL_SECONDS = 15 * MINUTE;
-/** Staff password reset links. The PRD caps this at 30 minutes. */
+/** Password reset links (staff and customers). The PRD caps this at 30 minutes. */
 export const PASSWORD_RESET_TTL_SECONDS = 30 * MINUTE;
 /** Google sign-in round trip. */
 export const OAUTH_STATE_TTL_SECONDS = 10 * MINUTE;
@@ -34,13 +32,27 @@ export const OAUTH_STATE_TTL_SECONDS = 10 * MINUTE;
  */
 export const ROTATION_GRACE_SECONDS = 20;
 
+/** Admin and staff passwords (A-09). */
 export const PASSWORD_MIN_LENGTH = 12;
 export const PASSWORD_MAX_LENGTH = 128;
+/**
+ * Customer passwords (A-111): at least 8 characters, the minimum NIST SP 800-63B sets for
+ * passwords people choose. Staff keep the longer minimum because they can see orders and phones.
+ */
+export const CUSTOMER_PASSWORD_MIN_LENGTH = 8;
 
 /** Rate limits (PRD: login, OTP or link requests). Values are assumptions, decisions.md A-35. */
 export const RATE_RULES = {
-  magicLinkPerEmail: { name: 'magic-link:email', limit: 5, windowSeconds: HOUR },
-  magicLinkPerIp: { name: 'magic-link:ip', limit: 20, windowSeconds: HOUR },
+  /** Customer sign-in with email and password (A-111). */
+  customerLoginPerIp: { name: 'customer-login:ip', limit: 30, windowSeconds: 15 * MINUTE },
+  /** Failed customer passwords per email. Reaching it locks password sign-in for the window. */
+  customerLoginFailuresPerEmail: {
+    name: 'customer-login-fail:email',
+    limit: 5,
+    windowSeconds: 15 * MINUTE,
+  },
+  /** New customer accounts per IP (A-111). */
+  registerPerIp: { name: 'register:ip', limit: 10, windowSeconds: HOUR },
   verifyPerIp: { name: 'verify:ip', limit: 30, windowSeconds: 15 * MINUTE },
   googlePerIp: { name: 'google:ip', limit: 30, windowSeconds: 15 * MINUTE },
   staffLoginPerIp: { name: 'staff-login:ip', limit: 20, windowSeconds: 15 * MINUTE },

@@ -14,7 +14,7 @@ Visitor
 Anyone browsing without an account
 Browse, search, view products, cart, guest checkout
 Customer
-Registered shopper (Google or email login)
+Registered shopper (Google, or email and password login)
 Everything a visitor can do, plus order history, addresses, wishlist, reviews
 Admin
 Shop owner
@@ -82,7 +82,7 @@ Phase
 Contents
 Exit condition
 MVP
-Storefront with search, filters, sorting, and out-of-stock handling; size and colour variants with per-variant stock; guest checkout and customer login with Google or email link; Cash on Delivery; order and payment lifecycle; stock reservation; admin products, orders, manual orders, customers, staff permissions, settings, basic reports, CSV export, and audit log; one courier integration plus manual tracking-ID entry; WhatsApp click-to-chat button; basic fraud control (phone confirmation and block list)
+Storefront with search, filters, sorting, and out-of-stock handling; size and colour variants with per-variant stock; guest checkout and customer login with Google or email and password; Cash on Delivery; order and payment lifecycle; stock reservation; admin products, orders, manual orders, customers, staff permissions, settings, basic reports, CSV export, and audit log; one courier integration plus manual tracking-ID entry; WhatsApp click-to-chat button; basic fraud control (phone confirmation and block list)
 Test orders pass end to end on staging, and the client signs off
 Release 2
 Additional courier providers, custom name and number printing, coupons, admin-created offers (bundles, buy X get Y, percent off) with banners and an end countdown, product reviews with moderation, wishlist, bulk order actions, CSV product import
@@ -134,7 +134,7 @@ Cash on Delivery at launch; when online payment is added later, an order is mark
 P0
 FR-09
 Account
-Google or email login; order history with live status; saved addresses; sessions can be revoked
+Google, or email and password login (decision D-18): signing up and logging in send no email, and a forgotten password is reset with an emailed link; order history with live status; saved addresses; sessions can be revoked
 P0
 FR-10
 Admin orders
@@ -385,7 +385,7 @@ Google login
 Customer and admin login
 OAuth 2.0; consent screen and quotas to be checked before launch
 Resend
-Order confirmations and login links
+Order confirmations and password reset links
 Free plan allows 100 emails a day; a paid plan is likely at launch volume
 WhatsApp
 Click-to-chat order button
@@ -395,7 +395,7 @@ Technical stack and architecture
 • Front end: Next.js with React, Tailwind CSS, shadcn/ui components, and Framer Motion for transitions.
 • API: Node.js with Express, TypeScript, and input validation on every route.
 • Data: PostgreSQL for orders, products, and users, with Prisma as the ORM; Redis for carts, sessions, and rate limits.
-• Auth: Google OAuth for customers; a separate admin login with shorter sessions.
+• Auth: Google OAuth or email and password for customers (D-18); a separate admin login with shorter sessions.
 • Email and jobs: Resend for transactional email; a background worker for courier sync and webhook retries.
 • Hosting: deployed with Coolify (decision D-13), without Docker files in the repositories; the machine it runs on is still to be chosen.
 The front end never touches the database directly. Every change goes through the API, so the rules live in one place.
@@ -408,7 +408,7 @@ Non-functional requirements
 • Uploads: images are checked for type and size, re-encoded, and resized. Maximum file size is set in settings.
 • Privacy: logs never contain phone numbers, addresses, or payment data. Data deletion and export requests are handled by a documented manual process in the MVP.
 • Admin 2FA is recommended for Release 2; it is not required for the MVP. Built in Release 2 (FR-R2-26 to 29): required for the admin, optional for staff.
-• Rate limits on login, OTP or link requests, checkout, and lead forms.
+• Rate limits on login, sign-up, password reset requests, two-step codes, checkout, and lead forms.
 • Secrets in environment variables; dependency audit in CI.
 • Performance: Lighthouse performance score of 85 or higher on mobile for home, category, and product pages, measured on staging before launch. Product images served in modern formats at the right size.
 • Reliability: daily database backups kept 14 days, with a restore test each quarter. Order creation and webhook handling are idempotent.
@@ -530,7 +530,7 @@ Idempotency keys on checkout; WebhookEvent deduplication
 Google login or email delivery fails at launch
 Low
 High
-Monitor sign-in errors; email code login as fallback; watch the Resend daily limit
+Monitor sign-in errors; email and password login as fallback; watch the Resend daily limit
 Scope creep from custom print requests
 High
 Medium

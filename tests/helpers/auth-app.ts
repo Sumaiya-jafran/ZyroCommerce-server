@@ -226,9 +226,23 @@ export async function signInStaff(app: Express, email: string, password = STAFF_
   return b;
 }
 
+export const CUSTOMER_PASSWORD = 'shopper password 1';
+
+/** Signs a customer in with email and password, creating the account on first use. */
 export async function signInCustomer(t: AuthTestApp, email = 'shopper@example.test') {
   const b = await browser(t.app);
-  await b.post('/auth/email/start', { email }).expect(202);
-  await b.post('/auth/email/verify', { token: tokenFromLastEmail(t.mailer) }).expect(200);
+  await customerPasswordLogin(b, email);
   return b;
+}
+
+/** Registers the address if it is new, else logs in. Returns the response that set the session. */
+export async function customerPasswordLogin(b: Browser, email: string) {
+  const registered = await b.post('/auth/register', {
+    name: 'Test Shopper',
+    email,
+    password: CUSTOMER_PASSWORD,
+  });
+  if (registered.status === 201) return registered;
+  if (registered.status !== 409) throw new Error(`Register failed: ${String(registered.status)}`);
+  return b.post('/auth/login', { email, password: CUSTOMER_PASSWORD }).expect(200);
 }

@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { browser, buildAuthApp, signInCustomer } from '../helpers/auth-app.js';
+import {
+  browser,
+  buildAuthApp,
+  customerPasswordLogin,
+  signInCustomer,
+} from '../helpers/auth-app.js';
 import { prisma, resetDatabase } from '../helpers/db.js';
 import { addToCart, createJersey, LOCATIONS, seedShop } from '../helpers/shop.js';
 
@@ -134,10 +139,7 @@ describe('signing in with a guest cart', () => {
     const b = await createJersey();
     await addToCart(second, a.id, 3).expect(200);
     await addToCart(second, b.id, 1).expect(200);
-    await second.post('/auth/email/start', { email: 'shopper@example.test' }).expect(202);
-    const text = t.mailer.last()?.text ?? '';
-    const token = /token=([A-Za-z0-9_-]+)/.exec(text)?.[1] ?? '';
-    await second.post('/auth/email/verify', { token }).expect(200);
+    await customerPasswordLogin(second, 'shopper@example.test');
 
     const merged = await second.get('/cart').expect(200);
     const cookies = (merged.headers['set-cookie'] as unknown as string[] | undefined) ?? [];

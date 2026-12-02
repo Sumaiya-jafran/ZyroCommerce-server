@@ -7,7 +7,7 @@ import { createApp } from '../../src/app.js';
 import { buildRegistry } from '../../src/http/build-registry.js';
 import { defineRoute, RouteRegistry } from '../../src/http/route.js';
 import { access } from '../../src/modules/auth/gate.js';
-import { magicLinkEmail } from '../../src/modules/mail/templates.js';
+import { customerPasswordResetEmail } from '../../src/modules/mail/templates.js';
 import { ResendMailer } from '../../src/modules/mail/mailer.js';
 import { captureLogger } from '../helpers/log-capture.js';
 
@@ -143,14 +143,14 @@ describe('CSRF on a public route', () => {
 
 describe('email', () => {
   it('escapes the link in the HTML body', () => {
-    const message = magicLinkEmail(
+    const message = customerPasswordResetEmail(
       'a@example.test',
-      'http://localhost:3000/auth/verify#token=a"><script>',
-      15,
+      'http://localhost:3000/reset-password#token=a"><script>',
+      30,
     );
     expect(message.html).not.toContain('"><script>');
     expect(message.html).toContain('&quot;&gt;&lt;script&gt;');
-    expect(message.text).toContain('expires in 15 minutes');
+    expect(message.text).toContain('expires in 30 minutes');
   });
 
   it('sends through the Resend API and reports only the status on failure', async () => {

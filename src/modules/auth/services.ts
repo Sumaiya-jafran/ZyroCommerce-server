@@ -80,7 +80,7 @@ export function createAuthServices(deps: AuthDeps): AuthServices {
       now,
     }),
     sessions,
-    customers: new CustomerAuthService(common),
+    customers: new CustomerAuthService({ ...common, sessions }),
     staff: new StaffAuthService({ ...common, sessions, twoFactor }),
     twoFactor,
     google: deps.google,
