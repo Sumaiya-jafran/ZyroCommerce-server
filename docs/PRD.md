@@ -71,6 +71,10 @@ Manage offers and coupons (Release 2)
 Yes
 No
 No
+Moderate reviews (Release 2)
+Yes
+No
+No
 Every permission is checked on the server for each API route, not only hidden in the interface.
 Scope and phases
 The MVP covers what a shop needs to take real orders safely. Features that depend on third-party access or add polish move to later releases.
@@ -271,6 +275,32 @@ FR-R2-16
 Account
 Each saved product shows "Back in stock" with the sizes that went from sold out to in stock after it was saved, for 14 days and while the size can still be bought. This is shown on the page only; no email or SMS is sent
 R2
+Functional requirements (Release 2): reviews
+Added 2026-12-02 from the Release 2 plan and Sumaiya's decision on homepage reviews (decisions.md A-107, D-16).
+ID
+Area
+Requirement
+Priority
+FR-R2-17
+Storefront
+A signed-in customer with a delivered order containing a product may write one review of it: 1 to 5 stars and 10 to 1,000 characters of text. They may change or delete it; a changed review waits for approval again
+R2
+FR-R2-18
+Admin
+No review is public until staff with the "Moderate reviews" permission approve it. Staff can approve, reject (with an optional staff-only note) or unpublish a review, and every change is written to the audit log
+R2
+FR-R2-19
+Storefront
+The product page shows the average rating and number of approved reviews near the name, and a reviews section with the count for each star and the approved reviews, newest first, a few at a time
+R2
+FR-R2-20
+Storefront
+A review shows the reviewer's first name and last initial, taken from the name on their delivered order, a "Verified buyer" label and the date. Email addresses and phone numbers are never shown
+R2
+FR-R2-21
+Storefront
+Staff can feature approved reviews on the homepage. The homepage shows up to six featured reviews, newest pick first, each linking to its jersey; the section is hidden when none are featured. Rejecting or unpublishing a review takes it off the homepage
+R2
 Order and payment lifecycle
 Order status and payment status are two independent state machines. Neither field is derived from the other.
 • Order status: PENDING → CONFIRMED → PROCESSING → SHIPPED → DELIVERED. Exception states: CANCELLED, RETURNED, FAILED, ON_HOLD.
@@ -413,8 +443,8 @@ AuditLog
 id, actor_id, entity, entity_id, change, created_at
 Append-only; written on every admin change
 Review (Release 2)
-id, product_id, user_id, rating, body, status
-Moderated before publishing
+id, product_id, user_id, rating, body, author_name, status, featured, staff_note, moderated_at, moderated_by
+Moderated before publishing; one per customer and product; only approved reviews can be featured
 Money is stored as integers in the smallest unit (paisa). Prices and discounts are copied into OrderItem at purchase time, so later changes never alter past orders. Deleting a product is an archive, so order history stays complete.
 Milestones
 Each gate is a written sign-off. Calendar dates are set once the scope is signed and the client confirms its content deadline.

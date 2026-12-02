@@ -15,6 +15,11 @@ import { mountAuthRoutes } from './modules/auth/routes.js';
 import type { AuthServices } from './modules/auth/services.js';
 import { addressesRouter } from './modules/account/addresses.js';
 import { wishlistRouter } from './modules/account/wishlist.js';
+import {
+  accountReviewsRouter,
+  adminReviewsRouter,
+  publicReviewsRouter,
+} from './modules/reviews/routes.js';
 import { adminCatalogRouter, adminInventoryRouter } from './modules/admin-catalog/routes.js';
 import { adminCouponsRouter } from './modules/coupons/routes.js';
 import { adminOffersRouter, offersRouter } from './modules/offers/routes.js';
@@ -106,6 +111,7 @@ export function createApp(deps: AppDeps): App {
   if (deps.prisma) {
     app.use('/catalog', catalogRouter(registry, deps.prisma, deps.auth?.now));
     app.use('/locations', locationsRouter(registry, deps.prisma));
+    app.use('/reviews', publicReviewsRouter(registry, deps.prisma));
     const settings = settingsRouters(registry, deps.prisma);
     app.use('/shop', settings.shop);
     if (deps.couriers) {
@@ -127,6 +133,8 @@ export function createApp(deps: AppDeps): App {
       app.use('/account', accountOrdersRouter(registry, prisma));
       app.use('/account', addressesRouter(registry, prisma));
       app.use('/account', wishlistRouter(registry, prisma, auth.now));
+      app.use('/account', accountReviewsRouter(registry, prisma));
+      app.use('/admin/reviews', adminReviewsRouter(registry, prisma, auth.now));
       app.use('/offers', offersRouter(registry, prisma, auth.now));
       if (deps.media) {
         app.use('/admin/catalog', adminCatalogRouter(registry, prisma, auth, deps.media));
