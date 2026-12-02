@@ -319,6 +319,16 @@ FR-R2-24
 Admin
 Staff who can view orders can download the selected orders (up to 100) as a CSV file that opens in Excel with Bangla intact. Phone, email and address columns are empty for staff without full customer access, and each download is written to the audit log
 R2
+Functional requirements (Release 2): more couriers and two-step sign-in
+Added 2026-12-02 from the Release 2 plan and Sumaiya's courier decision (decisions.md A-109, D-17).
+ID
+Area
+Requirement
+Priority
+FR-R2-25
+Admin
+Pathao, Steadfast and RedX are listed in the admin with their connection state. A courier can be booked only once its API keys are set on the server; until then it shows as "Not connected yet". Pathao and RedX API connections are added at go-live
+R2
 Order and payment lifecycle
 Order status and payment status are two independent state machines. Neither field is derived from the other.
 • Order status: PENDING → CONFIRMED → PROCESSING → SHIPPED → DELIVERED. Exception states: CANCELLED, RETURNED, FAILED, ON_HOLD.

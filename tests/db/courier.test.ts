@@ -124,6 +124,20 @@ describe('booking', () => {
       .expect(403);
   });
 
+  it('lists Pathao, Steadfast and RedX as not connected until their keys are set', async () => {
+    const t = buildAuthApp();
+    const b = await shipper(t);
+    const res = await b.get('/admin/couriers').expect(200);
+    expect(res.body).toEqual({
+      items: [
+        { provider: 'MOCK', label: expect.any(String), canSimulate: true, connected: true },
+        { provider: 'PATHAO', label: 'Pathao', canSimulate: false, connected: false },
+        { provider: 'STEADFAST', label: 'Steadfast', canSimulate: false, connected: false },
+        { provider: 'REDX', label: 'RedX', canSimulate: false, connected: false },
+      ],
+    });
+  });
+
   it('queues the booking when the courier is down, and the worker books it later', async () => {
     const t = buildAuthApp();
     const b = await shipper(t);

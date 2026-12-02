@@ -30,7 +30,11 @@ export const courierErrors = {
   notShippable: () =>
     new AppError(409, 'ORDER_NOT_SHIPPABLE', 'Only confirmed or packing orders can be booked'),
   unknownCourier: () =>
-    new AppError(422, 'COURIER_NOT_AVAILABLE', 'That courier is not set up for this shop'),
+    new AppError(
+      422,
+      'COURIER_NOT_AVAILABLE',
+      'That courier is not connected yet. Its API keys are added when the shop goes live',
+    ),
   shipmentExists: () =>
     new AppError(409, 'SHIPMENT_EXISTS', 'This order already has a courier booking'),
   badSignature: () => new AppError(401, 'INVALID_SIGNATURE', 'Webhook signature is not valid'),

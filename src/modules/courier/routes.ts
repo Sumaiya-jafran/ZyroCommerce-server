@@ -11,6 +11,7 @@ import type { PrismaClient } from '../../lib/prisma.js';
 import { AppError } from '../../lib/errors.js';
 import { access } from '../auth/gate.js';
 import { TRACKING_STATUSES, type CourierRegistry } from './adapter.js';
+import { COURIER_LABEL } from './labels.js';
 import {
   addManualTracking,
   BULK_SHIP_MAX,
@@ -23,6 +24,8 @@ import {
 const Id = z.uuid();
 const Provider = z.enum(['MOCK', 'PATHAO', 'STEADFAST', 'REDX']);
 /** Booking and tracking need both: the order permission and Manage couriers (PRD permissions). */
+/** Real couriers the shop can work with (Q-03). Each stays listed, not connected, until its keys are set. */
+const REAL_COURIERS = ['PATHAO', 'STEADFAST', 'REDX'] as const;
 const SHIPPING = access.staff('ORDERS_UPDATE', 'COURIERS_MANAGE');
 
 export function adminCourierRouter(
@@ -44,20 +47,28 @@ export function adminCourierRouter(
       path: '/couriers',
       access: access.staff('ORDERS_VIEW'),
       summary:
-        'Couriers that can be booked. Only the test courier exists until one is set up (Q-03).',
+        'Every courier the shop can use, and whether it is connected (A-109). Pathao, Steadfast and RedX are always listed; one is connected only when its API keys are set on the server. Only connected couriers can be booked.',
       tags,
       response: z.object({
         items: z.array(
-          z.object({ provider: Provider, label: z.string(), canSimulate: z.boolean() }),
+          z.object({
+            provider: Provider,
+            label: z.string(),
+            canSimulate: z.boolean(),
+            connected: z.boolean(),
+          }),
         ),
       }),
     },
     () =>
       Promise.resolve({
-        items: [...couriers.values()].flatMap((c) =>
-          c.provider === 'MANUAL'
-            ? []
-            : [{ provider: c.provider, label: c.label, canSimulate: c.provider === 'MOCK' }],
+        items: [...(couriers.has('MOCK') ? (['MOCK'] as const) : []), ...REAL_COURIERS].map(
+          (provider) => ({
+            provider,
+            label: couriers.get(provider)?.label ?? COURIER_LABEL[provider],
+            canSimulate: provider === 'MOCK',
+            connected: couriers.has(provider),
+          }),
         ),
       }),
   );
